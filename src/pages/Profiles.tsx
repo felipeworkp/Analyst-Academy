@@ -1,0 +1,559 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../lib/api';
+import { User, UserPermissions, PermissionLevel } from '../types';
+import { 
+  Shield, 
+  Search, 
+  Eye, 
+  EyeOff,
+  Pencil, 
+  CheckCircle2, 
+  XCircle,
+  User as UserIcon,
+  ChevronRight,
+  Save,
+  ArrowLeft,
+  UserPlus,
+  Plus,
+  Mail
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import toast from 'react-hot-toast';
+
+const MODULES = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'nova-monitoria', label: 'Nova Monitoria' },
+  { id: 'supervisores', label: 'Supervisores' },
+  { id: 'analistas', label: 'Analistas' },
+  { id: 'historico', label: 'Histórico' },
+  { id: 'logs', label: 'Log de Atividades' },
+  { id: 'perfis', label: 'Perfis de acesso' },
+  { id: 'perfil', label: 'Meu Perfil' },
+];
+
+const TEMPLATES: Record<string, UserPermissions> = {
+  'Administrador': {
+    dashboard: 'edit',
+    'nova-monitoria': 'edit',
+    supervisores: 'edit',
+    analistas: 'edit',
+    historico: 'edit',
+    logs: 'edit',
+    perfis: 'edit',
+    perfil: 'edit'
+  },
+  'Monitor': {
+    dashboard: 'view',
+    'nova-monitoria': 'edit',
+    supervisores: 'view',
+    analistas: 'view',
+    historico: 'view',
+    logs: 'none',
+    perfis: 'none',
+    perfil: 'view'
+  },
+  'Analista': {
+    dashboard: 'view',
+    'nova-monitoria': 'view',
+    supervisores: 'none',
+    analistas: 'none',
+    historico: 'view',
+    logs: 'none',
+    perfis: 'none',
+    perfil: 'view'
+  }
+};
+
+export const Profiles: React.FC = () => {
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  const [newUserForm, setNewUserForm] = useState({
+    name: '',
+    email: '',
+    role: 'Analista' as any,
+    permissions: { ...TEMPLATES['Analista'] }
+  });
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const loadUsers = async () => {
+    setLoading(true);
+    try {
+      const data = await api.getUsers();
+      setUsers(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.createUser(newUserForm);
+      setShowCreateModal(false);
+      setNewUserForm({
+        name: '',
+        email: '',
+        role: 'Analista',
+        permissions: { ...TEMPLATES['Analista'] }
+      });
+      loadUsers();
+      toast.success('Usuário criado com sucesso! O primeiro acesso será via e-mail.');
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao criar usuário');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleProfileChange = (role: string) => {
+    setNewUserForm({
+      ...newUserForm,
+      role,
+      permissions: { ...TEMPLATES[role] }
+    });
+  };
+
+  const handleNewUserPermissionChange = (moduleId: string, level: PermissionLevel) => {
+    setNewUserForm({
+      ...newUserForm,
+      permissions: {
+        ...newUserForm.permissions,
+        [moduleId]: level
+      }
+    });
+  };
+
+  const handlePermissionChange = (moduleId: string, level: PermissionLevel) => {
+    if (!selectedUser) return;
+    
+    const currentPerms = selectedUser.permissions || {
+      dashboard: 'none',
+      'nova-monitoria': 'none',
+      supervisores: 'none',
+      analistas: 'none',
+      historico: 'none',
+      logs: 'none',
+      perfis: 'none',
+      perfil: 'none'
+    } as UserPermissions;
+
+    const newPerms = {
+      ...currentPerms,
+      [moduleId]: level
+    };
+
+    setSelectedUser({
+      ...selectedUser,
+      permissions: newPerms
+    });
+  };
+
+  const handleSave = async () => {
+    if (!selectedUser) return;
+    setSaving(true);
+    try {
+      await api.updateAnalyst(selectedUser.id, {
+        permissions: selectedUser.permissions
+      });
+      setSuccess(true);
+      toast.success('Permissões salvas com sucesso');
+      loadUsers();
+      setTimeout(() => setSuccess(false), 3000);
+    } catch (err) {
+      toast.error('Erro ao salvar permissões');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredUsers = users.filter(u => 
+    u.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    u.matricula.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Perfis de Acesso</h1>
+          <p className="text-slate-500 dark:text-slate-400">Gerencie as permissões individuais de cada usuário</p>
+        </div>
+        <button 
+          onClick={() => setShowCreateModal(true)}
+          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 font-bold"
+        >
+          <UserPlus className="w-5 h-5" />
+          Criar novo usuário
+        </button>
+      </header>
+
+      <AnimatePresence mode="wait">
+        {!selectedUser ? (
+          <motion.div
+            key="user-list"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="space-y-4"
+          >
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input 
+                  type="text"
+                  placeholder="Buscar usuário por nome, e-mail ou login..."
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Usuário</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Perfil</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status Permissões</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+                    {filteredUsers.map((user) => (
+                      <tr key={user.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors group">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-blue-50 dark:bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-600 font-bold">
+                              {user.name.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="text-sm font-bold text-slate-900 dark:text-white">{user.name}</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">{user.email}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider border border-slate-200 dark:border-slate-700">
+                            <Shield className="w-3 h-3" />
+                            {user.role}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex gap-1">
+                            {Object.values(user.permissions || {}).filter(p => p !== 'none').length > 0 ? (
+                              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                                {Object.values(user.permissions || {}).filter(p => p !== 'none').length} permissões ativas
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-400 dark:text-slate-600 italic">Nenhuma permissão</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <button 
+                            onClick={() => setSelectedUser(user)}
+                            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-xl transition-all"
+                          >
+                            Gerenciar
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="permission-editor"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
+            <div className="flex items-center justify-between">
+              <button 
+                onClick={() => setSelectedUser(null)}
+                className="flex items-center gap-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-bold transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5" />
+                Voltar para lista
+              </button>
+              <div className="flex items-center gap-4">
+                {success && (
+                  <motion.div 
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-2"
+                  >
+                    <CheckCircle2 className="w-5 h-5" />
+                    Salvo com sucesso!
+                  </motion.div>
+                )}
+                <button 
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50"
+                >
+                  <Save className="w-5 h-5" />
+                  {saving ? 'Salvando...' : 'Salvar Permissões'}
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+              <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex items-center gap-6">
+                <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/10 rounded-3xl flex items-center justify-center text-blue-600 text-2xl font-bold">
+                  {selectedUser.name.charAt(0)}
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{selectedUser.name}</h2>
+                  <div className="flex items-center gap-4 mt-1">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">{selectedUser.email}</span>
+                    <span className="w-1 h-1 bg-slate-300 dark:bg-slate-700 rounded-full" />
+                    <span className="text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider text-xs">{selectedUser.role}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-8">
+                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200 mb-6">Configuração de Módulos</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {MODULES.map((module) => {
+                    const level = selectedUser.permissions?.[module.id as keyof UserPermissions] || 'none';
+                    return (
+                      <div 
+                        key={module.id}
+                        className={`p-5 rounded-2xl border transition-all flex items-center justify-between ${
+                          level !== 'none' ? 'border-blue-100 dark:border-blue-500/20 bg-blue-50/30 dark:bg-blue-500/5' : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                            level === 'edit' ? 'bg-blue-500 text-white' : 
+                            level === 'view' ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400' : 
+                            'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600'
+                          }`}>
+                            {level === 'edit' ? <Pencil className="w-5 h-5" /> : 
+                             level === 'view' ? <Eye className="w-5 h-5" /> : 
+                             <EyeOff className="w-5 h-5" />}
+                          </div>
+                          <span className={`font-bold ${level !== 'none' ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-600'}`}>
+                            {module.label}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-100 dark:border-slate-700 shadow-sm">
+                          <button
+                            onClick={() => handlePermissionChange(module.id, 'none')}
+                            title="Sem Acesso"
+                            className={`p-2 rounded-lg transition-all flex items-center gap-1.5 ${
+                              level === 'none' 
+                                ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 shadow-sm' 
+                                : 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            <EyeOff className="w-4 h-4" />
+                            <span className="text-[10px] font-bold uppercase">Nenhum</span>
+                          </button>
+                          <button
+                            onClick={() => handlePermissionChange(module.id, 'view')}
+                            title="Apenas Visualizar"
+                            className={`p-2 rounded-lg transition-all flex items-center gap-1.5 ${
+                              level === 'view' 
+                                ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 shadow-sm' 
+                                : 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span className="text-[10px] font-bold uppercase">Ver</span>
+                          </button>
+                          <button
+                            onClick={() => handlePermissionChange(module.id, 'edit')}
+                            title="Pode Editar"
+                            className={`p-2 rounded-lg transition-all flex items-center gap-1.5 ${
+                              level === 'edit' 
+                                ? 'bg-blue-500 text-white shadow-md' 
+                                : 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                            <span className="text-[10px] font-bold uppercase">Editar</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showCreateModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowCreateModal(false)}
+              className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800"
+            >
+              <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Criar Novo Usuário</h2>
+                <button onClick={() => setShowCreateModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all">
+                  <Plus className="w-6 h-6 text-slate-400 rotate-45" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateUser} className="flex-1 overflow-y-auto p-8 space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                      <UserIcon className="w-4 h-4 text-slate-400" />
+                      Nome Completo
+                    </label>
+                    <input 
+                      required
+                      type="text"
+                      value={newUserForm.name}
+                      onChange={e => setNewUserForm({...newUserForm, name: e.target.value})}
+                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
+                      placeholder="Nome do usuário"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                      <Mail className="w-4 h-4 text-slate-400" />
+                      E-mail
+                    </label>
+                    <input 
+                      required
+                      type="email"
+                      value={newUserForm.email}
+                      onChange={e => setNewUserForm({...newUserForm, email: e.target.value})}
+                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
+                      placeholder="usuario@email.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                      <Shield className="w-4 h-4 text-slate-400" />
+                      Perfil de Acesso
+                    </label>
+                    <select 
+                      required
+                      value={newUserForm.role}
+                      onChange={e => handleProfileChange(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
+                    >
+                      <option value="Administrador" className="dark:bg-slate-900">Administrador</option>
+                      <option value="Monitor" className="dark:bg-slate-900">Monitor</option>
+                      <option value="Analista" className="dark:bg-slate-900">Analista</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Personalizar Permissões</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 italic">Template aplicado: {newUserForm.role}</p>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {MODULES.map((module) => {
+                      const level = newUserForm.permissions[module.id as keyof UserPermissions];
+                      return (
+                        <div 
+                          key={module.id}
+                          className={`p-4 rounded-2xl border transition-all flex items-center justify-between ${
+                            level !== 'none' ? 'border-blue-100 dark:border-blue-500/20 bg-blue-50/30 dark:bg-blue-500/5' : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900'
+                          }`}
+                        >
+                          <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{module.label}</span>
+                          <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-lg border border-slate-100 dark:border-slate-700">
+                            <button
+                              type="button"
+                              onClick={() => handleNewUserPermissionChange(module.id, 'none')}
+                              className={`p-1.5 rounded-md transition-all ${level === 'none' ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}
+                            >
+                              <EyeOff className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleNewUserPermissionChange(module.id, 'view')}
+                              className={`p-1.5 rounded-md transition-all ${level === 'view' ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleNewUserPermissionChange(module.id, 'edit')}
+                              className={`p-1.5 rounded-md transition-all ${level === 'edit' ? 'bg-blue-500 text-white' : 'text-slate-400 dark:text-slate-500'}`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-4 pt-4">
+                  <button 
+                    type="button"
+                    onClick={() => setShowCreateModal(false)}
+                    className="px-6 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all font-medium"
+                  >
+                    Cancelar
+                  </button>
+                  <button 
+                    type="submit"
+                    disabled={saving}
+                    className="px-8 py-2.5 rounded-xl bg-blue-500 text-white hover:bg-blue-600 transition-all font-bold shadow-lg shadow-blue-500/20 disabled:opacity-50"
+                  >
+                    {saving ? 'Criando...' : 'Criar Usuário'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

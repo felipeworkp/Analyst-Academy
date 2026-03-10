@@ -1,0 +1,777 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { api } from '../lib/api';
+import { Analysis, User, AnalysisStatus } from '../types';
+import { 
+  Search, 
+  Filter, 
+  Plus, 
+  MoreVertical, 
+  Edit2, 
+  Trash2, 
+  CheckCircle2, 
+  Clock, 
+  XCircle, 
+  AlertCircle,
+  Download,
+  X,
+  Layers,
+  Building2,
+  Globe,
+  Settings2,
+  Wrench,
+  ChevronDown,
+  ArrowRight,
+  RefreshCw
+} from 'lucide-react';
+import { format } from 'date-fns';
+import { motion, AnimatePresence } from 'motion/react';
+import toast from 'react-hot-toast';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import toast from 'react-hot-toast';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+
+const DEMAND_TYPES = [
+  'Atualização cadastral',
+  'Alteração de officer',
+  'Alteração de segmento',
+  'Bloqueio',
+  'Criação de login portal ADM - Inclusão/Exclusão',
+  'Desbloqueio',
+  'Encerramento de conta',
+  'Inclusão de mercado',
+  'Liberação de termo',
+  'Parametrização'
+];
+
+const TAGS = [
+  'Atuação indevida no salesforce',
+  'Atualização incompleta dos dados cadastrais',
+  'Ausência de documento',
+  'Código incorreto',
+  'Data incorreta',
+  'Direcionamento indevido',
+  'Divergência de dados',
+  'Documento ilegível',
+  'Encerramento indevido',
+  'Erro na parametrização',
+  'Estrutura acionária',
+  'Exclusão de dados',
+  'Falta de arquivamento',
+  'Falta de atualização dos dados cadastrais',
+  'Falta de direcionamento',
+  'Fluxo não concluído',
+  'Representação indevida',
+  'Reprova incompleta',
+  'Reprova indevida',
+  'Tabulação',
+  'Validação de registro'
+];
+
+export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const [analysts, setAnalysts] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(mode === 'form');
+  const [editingAnalysis, setEditingAnalysis] = useState<Analysis | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState({
+    start: '',
+    end: ''
+  });
+  const [selectedTrack, setSelectedTrack] = useState<string | null>(null);
+  const [isAnalystDropdownOpen, setIsAnalystDropdownOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setShowForm(mode === 'form');
+    if (mode === 'form' && !editingAnalysis) {
+      resetForm();
+    }
+  }, [mode]);
+
+  const tracks = [
+    { id: 'Abertura', icon: Layers, color: 'text-blue-500', bg: 'bg-blue-50' },
+    { id: 'Corporate', icon: Building2, color: 'text-blue-500', bg: 'bg-blue-50' },
+    { id: 'Extranet', icon: Globe, color: 'text-purple-500', bg: 'bg-purple-50' },
+    { id: 'Parametrização', icon: Settings2, color: 'text-amber-500', bg: 'bg-amber-50' },
+    { id: 'BKO Manutenção', icon: Wrench, color: 'text-red-500', bg: 'bg-red-50' },
+    { id: 'PME Manutenção', icon: Wrench, color: 'text-indigo-500', bg: 'bg-indigo-50' },
+  ];
+
+  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const permissions = currentUser.permissions || {};
+  const canEditHistorico = permissions['historico'] === 'edit';
+  const canEditNovaMonitoria = permissions['nova-monitoria'] === 'edit';
+  const canViewAnalysts = permissions['analistas'] !== 'none';
+
+  // Form State
+  const [formData, setFormData] = useState({
+    analyst_id: '',
+    company_name: '',
+    cnpj: '',
+    treatment_date: format(new Date(), 'yyyy-MM-dd'),
+    demand_number: '',
+    demand_type: DEMAND_TYPES[0],
+    track: '',
+    observation: '',
+    status: 'Não' as AnalysisStatus,
+    status_observation: '',
+    tag: '',
+    monitor_name: currentUser.name
+  });
+
+  const [isOtherDemandType, setIsOtherDemandType] = useState(false);
+  const [otherDemandType, setOtherDemandType] = useState('');
+  const [analysisToDelete, setAnalysisToDelete] = useState<number | null>(null);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [analysesData, analystsData] = await Promise.all([
+        api.getAnalyses(),
+        canViewAnalysts ? api.getAnalysts() : Promise.resolve([])
+      ]);
+      setAnalyses(analysesData);
+      setAnalysts(analystsData);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const finalData = {
+        ...formData,
+        demand_type: isOtherDemandType ? otherDemandType : formData.demand_type
+      };
+
+      if (editingAnalysis) {
+        await api.updateAnalysis(editingAnalysis.id, finalData);
+        toast.success('Análise atualizada com sucesso');
+      } else {
+        await api.createAnalysis(finalData);
+        toast.success('Análise criada com sucesso');
+      }
+      
+      if (mode === 'form') {
+        navigate('/historico');
+      } else {
+        setShowForm(false);
+        setEditingAnalysis(null);
+        setIsOtherDemandType(false);
+        setOtherDemandType('');
+        loadData();
+        resetForm();
+      }
+    } catch (err) {
+      toast.error('Erro ao salvar análise');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetForm = () => {
+    setSelectedTrack(null);
+    setFormData({
+      analyst_id: '',
+      company_name: '',
+      cnpj: '',
+      treatment_date: format(new Date(), 'yyyy-MM-dd'),
+      demand_number: '',
+      demand_type: DEMAND_TYPES[0],
+      track: '',
+      observation: '',
+      status: 'Não',
+      status_observation: '',
+      tag: '',
+      monitor_name: currentUser.name
+    });
+    setIsOtherDemandType(false);
+    setOtherDemandType('');
+  };
+
+  const handleEdit = (analysis: Analysis) => {
+    setEditingAnalysis(analysis);
+    setSelectedTrack(analysis.track);
+    
+    const isOther = !DEMAND_TYPES.includes(analysis.demand_type);
+    setIsOtherDemandType(isOther);
+    setOtherDemandType(isOther ? analysis.demand_type : '');
+
+    setFormData({
+      analyst_id: analysis.analyst_id.toString(),
+      company_name: analysis.company_name,
+      cnpj: analysis.cnpj,
+      treatment_date: analysis.treatment_date,
+      demand_number: analysis.demand_number,
+      demand_type: isOther ? 'Outro' : analysis.demand_type,
+      track: analysis.track,
+      observation: analysis.observation,
+      status: analysis.status,
+      status_observation: analysis.status_observation,
+      tag: analysis.tag || '',
+      monitor_name: analysis.monitor_name
+    });
+    setShowForm(true);
+  };
+
+  const handleDelete = async (id: number) => {
+    try {
+      await api.deleteAnalysis(id);
+      toast.success('Análise excluída com sucesso');
+      loadData();
+    } catch (err) {
+      toast.error('Erro ao excluir análise');
+    }
+  };
+
+  const validateCNPJ = (cnpj: string) => {
+    const clean = cnpj.replace(/\D/g, '');
+    if (clean.length !== 14) return false;
+    // Simple regex for format validation
+    return /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/.test(cnpj);
+  };
+
+  const handleCNPJChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, '');
+    if (value.length > 14) value = value.slice(0, 14);
+    
+    // Apply mask: 00.000.000/0000-00
+    let masked = value;
+    if (value.length > 2) masked = value.slice(0, 2) + '.' + value.slice(2);
+    if (value.length > 5) masked = masked.slice(0, 6) + '.' + masked.slice(6);
+    if (value.length > 8) masked = masked.slice(0, 10) + '/' + masked.slice(10);
+    if (value.length > 12) masked = masked.slice(0, 15) + '-' + masked.slice(15);
+    
+    setFormData({...formData, cnpj: masked});
+  };
+
+  const handleExport = async () => {
+    // In a real app, this would trigger a download
+    // For now, we just notify the server to log the action
+    try {
+      await fetch('/api/export', { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } });
+      toast.success('Base de dados exportada com sucesso (Simulação)');
+    } catch (err) {
+      toast.error('Erro ao exportar');
+    }
+  };
+
+  const filteredAnalyses = Array.isArray(analyses) ? analyses.filter(a => {
+    const matchesSearch = a.company_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          a.demand_number.includes(searchTerm) ||
+                          a.analyst_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter ? a.status === statusFilter : true;
+    const matchesDate = (dateFilter.start ? a.treatment_date >= dateFilter.start : true) && 
+                        (dateFilter.end ? a.treatment_date <= dateFilter.end : true);
+    return matchesSearch && matchesStatus && matchesDate;
+  }) : [];
+
+  const getStatusIcon = (status: AnalysisStatus) => {
+    switch (status) {
+      case 'Sim': return <AlertCircle className="w-4 h-4 text-red-500" />;
+      case 'Não': return <CheckCircle2 className="w-4 h-4 text-blue-500" />;
+      default: return <Clock className="w-4 h-4 text-slate-400" />;
+    }
+  };
+
+  const getStatusClass = (status: AnalysisStatus) => {
+    switch (status) {
+      case 'Sim': return 'bg-red-50 text-red-700 border-red-100';
+      case 'Não': return 'bg-blue-50 text-blue-700 border-blue-100';
+      default: return 'bg-slate-50 text-slate-700 border-slate-100';
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+            {showForm ? (editingAnalysis ? 'Editar Monitoria' : 'Nova Monitoria') : 'Histórico de Monitorias'}
+          </h1>
+          <p className="text-slate-500 dark:text-slate-400">
+            {showForm ? 'Preencha os dados da monitoria abaixo' : 'Visualize e gerencie todas as monitorias realizadas'}
+          </p>
+        </div>
+        {!showForm && canEditNovaMonitoria && (
+          <button 
+            onClick={() => { 
+              if (mode === 'list') {
+                navigate('/nova-analise');
+              } else {
+                setShowForm(true); 
+                resetForm(); 
+              }
+            }}
+            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20"
+          >
+            <Plus className="w-5 h-5" />
+            Nova Monitoria
+          </button>
+        )}
+      </header>
+
+      <AnimatePresence mode="wait">
+        {showForm ? (
+          !selectedTrack ? (
+            <motion.div
+              key="track-selection"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            >
+              {tracks.map((track) => (
+                <button
+                  key={track.id}
+                  onClick={() => {
+                    setSelectedTrack(track.id);
+                    setFormData({ ...formData, track: track.id });
+                  }}
+                  className="bg-white dark:bg-slate-900 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-xl hover:border-blue-500/30 transition-all group text-left flex flex-col items-center justify-center gap-4"
+                >
+                  <div className={`p-4 rounded-2xl ${track.bg} dark:bg-opacity-10 group-hover:scale-110 transition-transform`}>
+                    <track.icon className={`w-10 h-10 ${track.color}`} />
+                  </div>
+                  <div className="text-center">
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">{track.id}</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Clique para iniciar monitoria nesta esteira</p>
+                  </div>
+                </button>
+              ))}
+              <div className="md:col-span-2 lg:col-span-3 flex justify-center mt-4">
+                <button 
+                  onClick={() => setShowForm(false)}
+                  className="text-slate-500 hover:text-slate-700 font-medium flex items-center gap-2"
+                >
+                  <X className="w-4 h-4" />
+                  Cancelar e voltar ao histórico
+                </button>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="form"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="bg-white dark:bg-slate-900 p-8 md:p-12 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 max-w-3xl mx-auto"
+            >
+              <div className="mb-10 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-8">
+                <div className="flex items-center gap-5">
+                  <div className="p-4 bg-blue-50 dark:bg-blue-500/10 rounded-2xl">
+                    <Layers className="w-8 h-8 text-blue-500" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Esteira: {selectedTrack}</h2>
+                    <p className="text-base text-slate-500 dark:text-slate-400">Preencha os dados da demanda abaixo</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedTrack(null)}
+                  className="text-sm font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-4"
+                >
+                  Alterar Esteira
+                </button>
+              </div>
+              <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+                <div className="space-y-3">
+                  <label className="text-base font-bold text-slate-800 dark:text-slate-200">Monitor</label>
+                  <input 
+                    disabled
+                    type="text"
+                    value={formData.monitor_name}
+                    className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                  />
+                </div>
+
+                <div className="space-y-3 relative">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Analista Responsável</label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsAnalystDropdownOpen(!isAnalystDropdownOpen)}
+                    className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base flex items-center justify-between focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all text-left dark:text-white"
+                  >
+                    <span className={formData.analyst_id ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}>
+                      {formData.analyst_id 
+                        ? analysts.find(a => a.id.toString() === formData.analyst_id)?.name 
+                        : 'Selecione um analista'}
+                      {formData.analyst_id && (
+                        <span className="ml-2 text-slate-400 dark:text-slate-500 text-sm font-medium uppercase">
+                          {analysts.find(a => a.id.toString() === formData.analyst_id)?.matricula}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${isAnalystDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  <AnimatePresence>
+                    {isAnalystDropdownOpen && (
+                      <>
+                        <div 
+                          className="fixed inset-0 z-10" 
+                          onClick={() => setIsAnalystDropdownOpen(false)} 
+                        />
+                        <motion.div
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          className="absolute z-20 w-full mt-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto"
+                        >
+                          {analysts.length > 0 ? analysts.map(a => (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() => {
+                                setFormData({...formData, analyst_id: a.id.toString()});
+                                setIsAnalystDropdownOpen(false);
+                              }}
+                              className="w-full px-5 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between group border-b border-slate-50 dark:border-slate-800 last:border-0"
+                            >
+                              <span className="text-slate-700 dark:text-slate-300 font-medium group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                {a.name}
+                              </span>
+                              <span className="text-slate-300 dark:text-slate-600 text-xs font-bold uppercase tracking-widest group-hover:text-slate-400 dark:group-hover:text-slate-500 transition-colors">
+                                {a.matricula}
+                              </span>
+                            </button>
+                          )) : (
+                            <div className="px-5 py-4 text-slate-400 dark:text-slate-600 text-sm italic">Nenhum analista encontrado</div>
+                          )}
+                        </motion.div>
+                      </>
+                    )}
+                  </AnimatePresence>
+                </div>
+                <input type="hidden" required value={formData.analyst_id} />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Razão Social</label>
+                <input 
+                  required
+                  type="text"
+                  value={formData.company_name}
+                  onChange={e => setFormData({...formData, company_name: e.target.value})}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                  placeholder="Nome da empresa"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">CNPJ</label>
+                <input 
+                  required
+                  type="text"
+                  value={formData.cnpj}
+                  onChange={handleCNPJChange}
+                  className={`w-full bg-slate-50 dark:bg-slate-800/50 border rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white ${formData.cnpj && !validateCNPJ(formData.cnpj) ? 'border-red-300 dark:border-red-500/50' : 'border-slate-200 dark:border-slate-700'}`}
+                  placeholder="00.000.000/0000-00"
+                />
+                {formData.cnpj && !validateCNPJ(formData.cnpj) && (
+                  <p className="text-xs text-red-500 dark:text-red-400 font-semibold">Formato de CNPJ inválido</p>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Data da Monitoria</label>
+                <input 
+                  required
+                  type="date"
+                  value={formData.treatment_date}
+                  onChange={e => setFormData({...formData, treatment_date: e.target.value})}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Nº da Demanda</label>
+                <input 
+                  required
+                  type="text"
+                  value={formData.demand_number}
+                  onChange={e => setFormData({...formData, demand_number: e.target.value})}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                  placeholder="12345678"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Tipo de Demanda</label>
+                <select 
+                  required
+                  value={formData.demand_type}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setFormData({...formData, demand_type: val});
+                    setIsOtherDemandType(val === 'Outro');
+                  }}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                >
+                  {DEMAND_TYPES.map(type => (
+                    <option key={type} value={type} className="dark:bg-slate-900">{type}</option>
+                  ))}
+                  <option value="Outro" className="dark:bg-slate-900">Outro</option>
+                </select>
+                
+                {isOtherDemandType && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mt-3"
+                  >
+                    <input 
+                      required
+                      type="text"
+                      value={otherDemandType}
+                      onChange={e => setOtherDemandType(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                      placeholder="Especifique o tipo de demanda"
+                    />
+                  </motion.div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Observação da Monitoria</label>
+                <textarea 
+                  value={formData.observation}
+                  onChange={e => setFormData({...formData, observation: e.target.value})}
+                  rows={1}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all min-h-[48px] resize-y dark:text-white"
+                  placeholder="Detalhes da análise realizada..."
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Erro</label>
+                <select 
+                  required
+                  value={formData.status}
+                  onChange={e => {
+                    const newStatus = e.target.value as AnalysisStatus;
+                    setFormData({...formData, status: newStatus, tag: newStatus === 'Não' ? '' : formData.tag});
+                  }}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                >
+                  <option value="Não" className="dark:bg-slate-900">Não</option>
+                  <option value="Sim" className="dark:bg-slate-900">Sim</option>
+                </select>
+              </div>
+
+              {formData.status === 'Sim' && (
+                <motion.div 
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="space-y-3"
+                >
+                  <label className="text-base font-bold text-slate-800 dark:text-slate-200">Tag</label>
+                  <select 
+                    required
+                    value={formData.tag}
+                    onChange={e => setFormData({...formData, tag: e.target.value})}
+                    className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
+                  >
+                    <option value="" className="dark:bg-slate-900">Selecione uma tag</option>
+                    {TAGS.map(tag => (
+                      <option key={tag} value={tag} className="dark:bg-slate-900">{tag}</option>
+                    ))}
+                  </select>
+                </motion.div>
+              )}
+
+              <div className="space-y-3">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200">Erro Encontrado</label>
+                <textarea 
+                  value={formData.status_observation}
+                  onChange={e => setFormData({...formData, status_observation: e.target.value})}
+                  rows={1}
+                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all min-h-[48px] resize-y dark:text-white"
+                  placeholder="Descreva o erro encontrado"
+                />
+              </div>
+
+              <div className="flex justify-end gap-5 pt-6 border-t border-slate-100 dark:border-slate-800 mt-4">
+                <button 
+                  type="button"
+                  onClick={() => { setShowForm(false); setEditingAnalysis(null); }}
+                  className="px-8 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all font-bold text-base"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  type="submit"
+                  className="px-12 py-3.5 rounded-2xl bg-blue-500 text-white hover:bg-blue-600 transition-all font-bold text-base shadow-xl shadow-blue-500/20 disabled:opacity-50"
+                >
+                  {editingAnalysis ? 'Atualizar Monitoria' : 'Salvar Monitoria'}
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        )
+      ) : (
+        <motion.div
+          key="list"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="space-y-4"
+          >
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 flex flex-wrap gap-4 items-center">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input 
+                  type="text"
+                  placeholder="Buscar por empresa, demanda ou analista..."
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm dark:text-white"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={loadData}
+                  disabled={loading}
+                  className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-xl transition-all"
+                  title="Atualizar Histórico"
+                >
+                  <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5">
+                  <Filter className="w-4 h-4 text-slate-400" />
+                  <input 
+                    type="date"
+                    value={dateFilter.start}
+                    onChange={e => setDateFilter({...dateFilter, start: e.target.value})}
+                    className="bg-transparent text-xs outline-none dark:text-white"
+                  />
+                  <span className="text-slate-300 dark:text-slate-700">|</span>
+                  <input 
+                    type="date"
+                    value={dateFilter.end}
+                    onChange={e => setDateFilter({...dateFilter, end: e.target.value})}
+                    className="bg-transparent text-xs outline-none dark:text-white"
+                  />
+                </div>
+                <select 
+                  value={statusFilter}
+                  onChange={e => setStatusFilter(e.target.value)}
+                  className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 dark:text-white"
+                >
+                  <option value="" className="dark:bg-slate-900">Todos os Erros</option>
+                  <option value="Não" className="dark:bg-slate-900">Não</option>
+                  <option value="Sim" className="dark:bg-slate-900">Sim</option>
+                </select>
+              </div>
+              {canEditHistorico && (
+                <button 
+                  onClick={handleExport}
+                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 text-sm font-bold"
+                >
+                  <Download className="w-4 h-4" />
+                  Exportar
+                </button>
+              )}
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Esteira / Demanda</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Empresa / CNPJ</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Analista</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Data</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Erro</th>
+                      <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tag</th>
+                      {canEditHistorico && <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Ações</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+                    {filteredAnalyses.length > 0 ? filteredAnalyses.map((analysis) => (
+                      <tr key={analysis.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors group">
+                        <td className="px-6 py-4">
+                          <div className="text-xs font-bold text-blue-600 mb-1 uppercase tracking-wider">{analysis.track}</div>
+                          <div className="font-semibold text-slate-900 dark:text-white">{analysis.demand_number}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{analysis.demand_type}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-medium text-slate-700 dark:text-slate-300">{analysis.company_name}</div>
+                          <div className="text-xs text-slate-400 dark:text-slate-500">{analysis.cnpj}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-slate-600 dark:text-slate-400">{analysis.analyst_name}</div>
+                          <div className="text-xs text-slate-400 dark:text-slate-500">Login: {analysis.analyst_matricula}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-slate-600 dark:text-slate-400">{format(new Date(analysis.treatment_date), 'dd/MM/yyyy')}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusClass(analysis.status)}`}>
+                            {getStatusIcon(analysis.status)}
+                            {analysis.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-slate-600 dark:text-slate-400">{analysis.tag || '-'}</div>
+                        </td>
+                        {canEditHistorico && (
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button 
+                                onClick={() => handleEdit(analysis)}
+                                className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button 
+                                onClick={() => setAnalysisToDelete(analysis.id)}
+                                className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-all"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    )) : (
+                      <tr>
+                        <td colSpan={7} className="px-6 py-12 text-center text-slate-400 dark:text-slate-600">
+                          Nenhuma monitoria encontrada.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <ConfirmDialog
+        isOpen={analysisToDelete !== null}
+        title="Excluir Análise"
+        message="Tem certeza que deseja excluir esta análise? Esta ação não pode ser desfeita."
+        confirmText="Excluir"
+        onConfirm={() => {
+          if (analysisToDelete) handleDelete(analysisToDelete);
+        }}
+        onCancel={() => setAnalysisToDelete(null)}
+      />
+    </div>
+  );
+};
