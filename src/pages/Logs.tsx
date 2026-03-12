@@ -6,15 +6,9 @@ import {
   Filter, 
   Download, 
   Clock, 
-  User, 
-  Activity, 
-  Database,
-  ArrowRight,
-  Info,
   RefreshCw
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { motion } from 'motion/react';
 
 export const Logs: React.FC = () => {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
@@ -54,7 +48,7 @@ export const Logs: React.FC = () => {
                           log.module.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           log.record_id?.includes(searchTerm);
     const matchesAction = actionFilter ? log.action_type === actionFilter : true;
-    const logDate = log.timestamp.split('T')[0];
+    const logDate = log.timestamp ? log.timestamp.split('T')[0] : '';
     const matchesDate = (dateFilter.start ? logDate >= dateFilter.start : true) && 
                         (dateFilter.end ? logDate <= dateFilter.end : true);
     return matchesSearch && matchesAction && matchesDate;
@@ -147,9 +141,8 @@ export const Logs: React.FC = () => {
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Data e Hora</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Usuário</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Ação</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Módulo / Registro</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Módulo</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">E-mail</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Detalhes</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
@@ -179,20 +172,14 @@ export const Logs: React.FC = () => {
                   </td>
                   <td className="px-6 py-4">
                     <div className="text-sm font-medium text-slate-700 dark:text-slate-300">{log.module}</div>
-                    <div className="text-xs text-slate-400 dark:text-slate-500">ID: {log.record_id || 'N/A'}</div>
                   </td>
                   <td className="px-6 py-4">
-                    <div className="text-xs font-mono text-slate-400 dark:text-slate-500">{log.user_email || log.ip || 'N/A'}</div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all">
-                      <Info className="w-4 h-4" />
-                    </button>
+                    <div className="text-xs font-mono text-slate-400 dark:text-slate-500">{log.user_email || 'N/A'}</div>
                   </td>
                 </tr>
               )) : (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 dark:text-slate-600">
+                  <td colSpan={5} className="px-6 py-12 text-center text-slate-400 dark:text-slate-600">
                     Nenhum log de atividade encontrado.
                   </td>
                 </tr>

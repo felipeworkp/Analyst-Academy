@@ -1,166 +1,647 @@
-const API_BASE = '/api';
+import { User, Supervisor, Analysis } from '../types';
+import { db, auth, ref, get, set, update, remove, push } from './firebase';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword } from 'firebase/auth';
 
-const getHeaders = () => {
-  const token = localStorage.getItem('token');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-  };
+const DEFAULT_PERMISSIONS = {
+  dashboard: 'view',
+  'nova-monitoria': 'view',
+  supervisores: 'none',
+  analistas: 'none',
+  historico: 'view',
+  logs: 'none',
+  perfis: 'none',
+  perfil: 'view'
 };
 
-const handleResponse = async (res: Response) => {
-  if (res.status === 401) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    window.location.href = '/login';
-    throw new Error('Sessão expirada. Por favor, faça login novamente.');
+const ADMIN_PERMISSIONS = {
+  dashboard: 'edit',
+  'nova-monitoria': 'edit',
+  supervisores: 'edit',
+  analistas: 'edit',
+  historico: 'edit',
+  logs: 'edit',
+  perfis: 'edit',
+  perfil: 'edit'
+};
+
+const initDb = async () => {
+  try {
+    const usersRef = ref(db, 'users');
+    const snapshot = await get(usersRef);
+    if (!snapshot.exists()) {
+      const adminUser = {
+        id: 1,
+        name: "Admin Monitor",
+        email: "admin@analista.com",
+        matricula: "admin",
+        role: "Administrador",
+        esteira: "Senior Monitor",
+        created_at: new Date().toISOString(),
+        permissions: ADMIN_PERMISSIONS,
+        is_first_access: true
+      };
+      const newRef = push(usersRef);
+      await set(newRef, adminUser);
+    }
+  } catch (e) {
+    console.error("Error initializing DB:", e);
   }
-  return res.json();
+};
+
+initDb();
+
+const logAction = async (action: string, details: string) => {
+  try {
+    const userStr = localStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    const logsRef = ref(db, 'logs');
+    const newLogRef = push(logsRef);
+    await set(newLogRef, {
+      id: Date.now(),
+      user_name: user?.name || 'Sistema',
+      user_email: user?.email || '',
+      user_role: user?.role || '',
+      action,
+      details,
+      created_at: new Date().toISOString()
+    });
+  } catch (e) {
+    console.error("Error logging action:", e);
+  }
+};
+
+const getNextId = async (counterName: string): Promise<number> => {
+  const counterRef = ref(db, `counters/${counterName}`);
+  const snapshot = await get(counterRef);
+  let currentId = snapshot.exists() ? snapshot.val() : 1;
+  if (counterName === 'users' && !snapshot.exists()) {
+    currentId = 3;
+  }
+  await set(counterRef, currentId + 1);
+  return currentId;
 };
 
 export const api = {
-  async checkEmail(email: string) {
-    const res = await fetch(`${API_BASE}/auth/check-email`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+  async checkEmail(identifier: string) {
+    const usersRef = ref(db, 'users');
+    const snapshot = await get(usersRef);
+    if (!snapshot.exists()) throw new Error('Usuário não encontrado');
+    
+    const usersObj = snapshot.val();
+    const normalizedId = identifier.toLowerCase().trim();
+    
+    const userKey = Object.keys(usersObj).find(key => {
+      const u = usersObj[key];
+      if (!u || typeof u !== 'object') return false;
+      const emailMatch = u.email?.toLowerCase().trim() === normalizedId;
+      const matriculaMatch = u.matricula?.toLowerCase().trim() === normalizedId;
+      return emailMatch || matriculaMatch;
     });
-    if (!res.ok) throw new Error('E-mail não encontrado');
-    return res.json();
+    
+    if (!userKey) throw new Error('Usuário não encontrado');
+    const user = usersObj[userKey];
+    return { isFirstAccess: user.is_first_access, email: user.email };
   },
 
-  async setPassword(email: string, password: string) {
-    const res = await fetch(`${API_BASE}/auth/set-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+  async setPassword(identifier: string, password: string) {
+    const usersRef = ref(db, 'users');
+    const snapshot = await get(usersRef);
+    if (!snapshot.exists()) throw new Error('Usuário não encontrado');
+    
+    const usersObj = snapshot.val();
+    const normalizedId = identifier.toLowerCase().trim();
+    const userKey = Object.keys(usersObj).find(key => {
+      const u = usersObj[key];
+      if (!u || typeof u !== 'object') return false;
+      const emailMatch = u.email?.toLowerCase().trim() === normalizedId;
+      const matriculaMatch = u.matricula?.toLowerCase().trim() === normalizedId;
+      return emailMatch || matriculaMatch;
     });
-    if (!res.ok) throw new Error('Falha ao definir senha');
-    return res.json();
+    
+    if (!userKey) throw new Error('Usuário não encontrado');
+    const user = usersObj[userKey];
+    const actualEmail = user.email;
+
+    if (!actualEmail) throw new Error('Usuário não possui e-mail cadastrado');
+
+    try {
+      // Try to create the user in Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(auth, actualEmail, password);
+    } catch (error: any) {
+      if (error.code === 'auth/email-already-in-use') {
+        // Update database to reflect that the user is already set up
+        await update(ref(db, `users/${userKey}`), { is_first_access: false });
+        throw new Error('Usuário já configurado no autenticador. Tente fazer login.');
+      }
+      throw new Error(error.message || 'Erro ao criar usuário no autenticador');
+    }
+
+    user.is_first_access = false;
+    await update(ref(db, `users/${userKey}`), { is_first_access: false });
+    
+    const token = await auth.currentUser?.getIdToken();
+    localStorage.setItem('token', token || 'mock-token');
+    localStorage.setItem('user', JSON.stringify(user));
+    
+    return { message: 'Senha definida com sucesso', token, user };
   },
 
-  async login(email: string, password: string) {
-    const res = await fetch(`${API_BASE}/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) throw new Error('Credenciais inválidas');
-    return res.json();
+  async login(identifier: string, password: string) {
+    const normalizedId = identifier.toLowerCase().trim();
+    
+    // First, find the user in the database to get their actual email
+    const usersRef = ref(db, 'users');
+    const snapshot = await get(usersRef);
+    let userData = null;
+    let actualEmail = null;
+    let userKey = null;
+    
+    if (snapshot.exists()) {
+      const usersObj = snapshot.val();
+      userKey = Object.keys(usersObj).find(key => {
+        const u = usersObj[key];
+        if (!u || typeof u !== 'object') return false;
+        const emailMatch = u.email?.toLowerCase().trim() === normalizedId;
+        const matriculaMatch = u.matricula?.toLowerCase().trim() === normalizedId;
+        return emailMatch || matriculaMatch;
+      });
+      
+      if (userKey) {
+        userData = usersObj[userKey];
+        actualEmail = userData.email;
+      }
+    }
+    
+    if (!userData) throw new Error('Usuário não encontrado no banco de dados');
+    if (!actualEmail) throw new Error('Usuário não possui e-mail cadastrado');
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, actualEmail, password);
+      const token = await userCredential.user.getIdToken();
+      
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(userData));
+      
+      return { token, user: userData };
+    } catch (error: any) {
+      // Fallback for default admin or users with password in DB but not in Auth
+      if (userData.password === password) {
+        try {
+          // Try to migrate them to Firebase Auth
+          try {
+            await createUserWithEmailAndPassword(auth, actualEmail, password);
+          } catch (createError: any) {
+            if (createError.code !== 'auth/email-already-in-use') {
+              throw createError;
+            }
+          }
+          const userCredential = await signInWithEmailAndPassword(auth, actualEmail, password);
+          const token = await userCredential.user.getIdToken();
+          
+          // Remove plaintext password from DB
+          if (userKey) {
+            await update(ref(db, `users/${userKey}`), { password: null });
+          }
+          
+          localStorage.setItem('token', token);
+          localStorage.setItem('user', JSON.stringify(userData));
+          return { token, user: userData };
+        } catch (migrationError) {
+          console.error("Migration to Auth failed:", migrationError);
+          // If migration fails (e.g., wrong password in auth), just use mock token
+          const token = 'mock-jwt-token-' + (userData as any).id;
+          localStorage.setItem('token', token);
+          localStorage.setItem('user', JSON.stringify(userData));
+          return { token, user: userData };
+        }
+      }
+      throw new Error('Credenciais inválidas');
+    }
   },
 
   async getAnalysts() {
-    const res = await fetch(`${API_BASE}/analysts`, { headers: getHeaders() });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'analysts'));
+    if (!snapshot.exists()) return [];
+    return Object.values(snapshot.val()) as any[];
   },
 
   async createAnalyst(data: any) {
-    const res = await fetch(`${API_BASE}/analysts`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const nextId = await getNextId('analysts');
+    const newAnalyst = {
+      ...data,
+      id: nextId,
+      created_at: new Date().toISOString()
+    };
+    
+    const newRef = push(ref(db, 'analysts'));
+    await set(newRef, newAnalyst);
+    await logAction('Criar Analista', `Analista ${data.name} criado`);
+    return newAnalyst;
   },
 
   async updateAnalyst(id: number, data: any) {
-    const res = await fetch(`${API_BASE}/analysts/${id}`, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'analysts'));
+    if (!snapshot.exists()) throw new Error('Analista não encontrado');
+    
+    const analystsObj = snapshot.val();
+    const analystKey = Object.keys(analystsObj).find(key => analystsObj[key].id === id);
+    if (!analystKey) throw new Error('Analista não encontrado');
+    
+    await update(ref(db, `analysts/${analystKey}`), data);
+    await logAction('Atualizar Analista', `Analista ID ${id} atualizado`);
+    return { ...analystsObj[analystKey], ...data };
+  },
+
+  async deleteAnalyst(id: number) {
+    const snapshot = await get(ref(db, 'analysts'));
+    if (!snapshot.exists()) return { success: true };
+    
+    const analystsObj = snapshot.val();
+    const analystKey = Object.keys(analystsObj).find(key => analystsObj[key].id === id);
+    if (analystKey) {
+      await remove(ref(db, `analysts/${analystKey}`));
+      await logAction('Excluir Analista', `Analista ID ${id} excluído`);
+    }
+    return { success: true };
   },
 
   async getAnalyst(id: number) {
-    const res = await fetch(`${API_BASE}/analysts/${id}`, { headers: getHeaders() });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'analysts'));
+    if (!snapshot.exists()) throw new Error('Analista não encontrado');
+    const analystsObj = snapshot.val();
+    const analyst = Object.values(analystsObj).find((u: any) => u.id === id);
+    if (!analyst) throw new Error('Analista não encontrado');
+    return analyst;
   },
 
   async getSupervisors() {
-    const res = await fetch(`${API_BASE}/supervisors`, { headers: getHeaders() });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'supervisors'));
+    if (!snapshot.exists()) return [];
+    return Object.values(snapshot.val());
   },
 
   async createSupervisor(data: any) {
-    const res = await fetch(`${API_BASE}/supervisors`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const nextId = await getNextId('supervisors');
+    const newSup = { ...data, id: nextId };
+    const newRef = push(ref(db, 'supervisors'));
+    await set(newRef, newSup);
+    await logAction('Criar Supervisor', `Supervisor ${data.name} criado`);
+    return newSup;
   },
 
   async updateSupervisor(id: number, data: any) {
-    const res = await fetch(`${API_BASE}/supervisors/${id}`, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'supervisors'));
+    if (!snapshot.exists()) throw new Error('Supervisor não encontrado');
+    
+    const supsObj = snapshot.val();
+    const supKey = Object.keys(supsObj).find(key => supsObj[key].id === id);
+    if (!supKey) throw new Error('Supervisor não encontrado');
+    
+    const oldName = supsObj[supKey].name;
+    const newName = data.name;
+
+    await update(ref(db, `supervisors/${supKey}`), data);
+
+    if (newName && oldName && newName !== oldName) {
+      const analystsSnapshot = await get(ref(db, 'analysts'));
+      if (analystsSnapshot.exists()) {
+        const analystsObj = analystsSnapshot.val();
+        const updates: any = {};
+        Object.keys(analystsObj).forEach(key => {
+          if (analystsObj[key].supervisor === oldName) {
+            updates[`analysts/${key}/supervisor`] = newName;
+          }
+        });
+        if (Object.keys(updates).length > 0) {
+          await update(ref(db), updates);
+        }
+      }
+    }
+
+    await logAction('Atualizar Supervisor', `Supervisor ID ${id} atualizado`);
+    return { ...supsObj[supKey], ...data };
   },
 
   async deleteSupervisor(id: number) {
-    const res = await fetch(`${API_BASE}/supervisors/${id}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
-    });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'supervisors'));
+    if (!snapshot.exists()) return { success: true };
+    
+    const supsObj = snapshot.val();
+    const supKey = Object.keys(supsObj).find(key => supsObj[key].id === id);
+    if (supKey) {
+      const oldName = supsObj[supKey].name;
+      await remove(ref(db, `supervisors/${supKey}`));
+      
+      const analystsSnapshot = await get(ref(db, 'analysts'));
+      if (analystsSnapshot.exists()) {
+        const analystsObj = analystsSnapshot.val();
+        const updates: any = {};
+        Object.keys(analystsObj).forEach(key => {
+          if (analystsObj[key].supervisor === oldName) {
+            updates[`analysts/${key}/supervisor`] = 'N/A';
+          }
+        });
+        if (Object.keys(updates).length > 0) {
+          await update(ref(db), updates);
+        }
+      }
+
+      await logAction('Excluir Supervisor', `Supervisor ID ${id} excluído`);
+    }
+    return { success: true };
   },
 
   async getAnalyses() {
-    const res = await fetch(`${API_BASE}/analyses`, { headers: getHeaders() });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'analyses'));
+    if (!snapshot.exists()) return [];
+    return Object.values(snapshot.val());
   },
 
   async createAnalysis(data: any) {
-    const res = await fetch(`${API_BASE}/analyses`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const usersSnapshot = await get(ref(db, 'users'));
+    let analystName = '';
+    let analystMatricula = '';
+    
+    if (usersSnapshot.exists()) {
+      const users = Object.values(usersSnapshot.val()) as any[];
+      const analyst = users.find(u => u.id === Number(data.analyst_id));
+      if (analyst) {
+        analystName = analyst.name;
+        analystMatricula = analyst.matricula;
+      }
+    }
+
+    const nextId = await getNextId('analyses');
+    const newAnalysis = { 
+      ...data, 
+      id: nextId,
+      analyst_name: analystName,
+      analyst_matricula: analystMatricula,
+      created_at: new Date().toISOString()
+    };
+    
+    const newRef = push(ref(db, 'analyses'));
+    await set(newRef, newAnalysis);
+    await logAction('Criar Monitoria', `Monitoria ${data.demand_number} criada`);
+    return newAnalysis;
   },
 
   async updateAnalysis(id: number, data: any) {
-    const res = await fetch(`${API_BASE}/analyses/${id}`, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'analyses'));
+    if (!snapshot.exists()) throw new Error('Monitoria não encontrada');
+    
+    const analysesObj = snapshot.val();
+    const analysisKey = Object.keys(analysesObj).find(key => analysesObj[key].id === id);
+    if (!analysisKey) throw new Error('Monitoria não encontrada');
+    
+    if (data.analyst_id) {
+      const usersSnapshot = await get(ref(db, 'users'));
+      if (usersSnapshot.exists()) {
+        const users = Object.values(usersSnapshot.val()) as any[];
+        const analyst = users.find(u => u.id === Number(data.analyst_id));
+        if (analyst) {
+          data.analyst_name = analyst.name;
+          data.analyst_matricula = analyst.matricula;
+        }
+      }
+    }
+    
+    await update(ref(db, `analyses/${analysisKey}`), data);
+    await logAction('Atualizar Monitoria', `Monitoria ID ${id} atualizada`);
+    return { ...analysesObj[analysisKey], ...data };
   },
 
   async deleteAnalysis(id: number) {
-    const res = await fetch(`${API_BASE}/analyses/${id}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
-    });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'analyses'));
+    if (!snapshot.exists()) return { success: true };
+    
+    const analysesObj = snapshot.val();
+    const analysisKey = Object.keys(analysesObj).find(key => analysesObj[key].id === id);
+    if (analysisKey) {
+      await remove(ref(db, `analyses/${analysisKey}`));
+      await logAction('Excluir Monitoria', `Monitoria ID ${id} excluída`);
+    }
+    return { success: true };
   },
 
   async getLogs() {
-    const res = await fetch(`${API_BASE}/logs`, { headers: getHeaders() });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'logs'));
+    if (!snapshot.exists()) return [];
+    const logs = Object.values(snapshot.val()) as any[];
+    return logs.map(log => {
+      const actionParts = (log.action || '').split(' ');
+      const actionType = actionParts[0] || 'Ação';
+      const module = actionParts.slice(1).join(' ') || 'Sistema';
+      
+      return {
+        id: log.id,
+        user_name: log.user_name || 'Sistema',
+        user_role: log.user_role || '',
+        action_type: actionType,
+        timestamp: log.created_at || new Date().toISOString(),
+        module: module,
+        record_id: log.record_id || '',
+        old_data: log.old_data || '',
+        new_data: log.new_data || '',
+        user_email: log.user_email || '',
+        details: log.details || ''
+      };
+    }).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   },
 
   async getUsers() {
-    const res = await fetch(`${API_BASE}/users`, { headers: getHeaders() });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'users'));
+    if (!snapshot.exists()) return [];
+    const users = Object.values(snapshot.val()) as any[];
+    return users.map(({ password, ...u }) => u);
+  },
+
+  async getUser(id: number) {
+    const snapshot = await get(ref(db, 'users'));
+    if (!snapshot.exists()) throw new Error('Usuário não encontrado');
+    const usersObj = snapshot.val();
+    const user = Object.values(usersObj).find((u: any) => u.id === id);
+    if (!user) throw new Error('Usuário não encontrado');
+    const { password, ...u } = user as any;
+    return u;
   },
 
   async createUser(data: any) {
-    const res = await fetch(`${API_BASE}/users`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
-    });
-    return handleResponse(res);
+    const snapshot = await get(ref(db, 'users'));
+    const normalizedEmail = data.email?.toLowerCase().trim();
+    if (snapshot.exists()) {
+      const users = Object.values(snapshot.val()) as any[];
+      if (users.some(u => u.email?.toLowerCase().trim() === normalizedEmail)) {
+        throw new Error('E-mail já cadastrado');
+      }
+    }
+
+    const nextId = await getNextId('users');
+    const newUser = {
+      ...data,
+      email: normalizedEmail || '',
+      id: nextId,
+      matricula: normalizedEmail ? normalizedEmail.split('@')[0] : '',
+      created_at: new Date().toISOString(),
+      is_first_access: true,
+      permissions: data.permissions || DEFAULT_PERMISSIONS
+    };
+    
+    const newRef = push(ref(db, 'users'));
+    await set(newRef, newUser);
+    await logAction('Criar Usuário', `Usuário ${data.name} criado`);
+    return newUser;
+  },
+
+  async updateUser(id: number, data: any) {
+    const snapshot = await get(ref(db, 'users'));
+    if (!snapshot.exists()) throw new Error('Usuário não encontrado');
+    
+    const usersObj = snapshot.val();
+    const userKey = Object.keys(usersObj).find(key => usersObj[key].id === id);
+    if (!userKey) throw new Error('Usuário não encontrado');
+    
+    await update(ref(db, `users/${userKey}`), data);
+    await logAction('Atualizar Usuário', `Usuário ID ${id} atualizado`);
+    return { ...usersObj[userKey], ...data };
+  },
+
+  async deleteUser(id: number) {
+    const snapshot = await get(ref(db, 'users'));
+    if (!snapshot.exists()) return { success: true };
+    
+    const usersObj = snapshot.val();
+    const userKey = Object.keys(usersObj).find(key => usersObj[key].id === id);
+    if (userKey) {
+      await remove(ref(db, `users/${userKey}`));
+      await logAction('Excluir Usuário', `Usuário ID ${id} excluído`);
+    }
+    return { success: true };
   },
 
   async getDashboard(params?: { track?: string; analyst_id?: string; supervisor_name?: string; start_date?: string; end_date?: string }) {
-    const query = params ? `?${new URLSearchParams(params as any).toString()}` : '';
-    const res = await fetch(`${API_BASE}/reports/dashboard${query}`, { headers: getHeaders() });
-    return handleResponse(res);
+    const analysesSnapshot = await get(ref(db, 'analyses'));
+    const usersSnapshot = await get(ref(db, 'users'));
+    
+    const analyses = analysesSnapshot.exists() ? Object.values(analysesSnapshot.val()) as any[] : [];
+    const users = usersSnapshot.exists() ? Object.values(usersSnapshot.val()) as any[] : [];
+    
+    let filtered = [...analyses];
+
+    if (params?.start_date) {
+      filtered = filtered.filter(a => a.treatment_date >= params.start_date!);
+    }
+    if (params?.end_date) {
+      filtered = filtered.filter(a => a.treatment_date <= params.end_date!);
+    }
+    if (params?.analyst_id) {
+      filtered = filtered.filter(a => Number(a.analyst_id) === Number(params.analyst_id));
+    }
+    if (params?.track) {
+      filtered = filtered.filter(a => a.track === params.track);
+    }
+    if (params?.supervisor_name) {
+      filtered = filtered.filter(a => {
+        const analyst = users.find(u => u.id === Number(a.analyst_id));
+        return analyst && analyst.supervisor === params.supervisor_name;
+      });
+    }
+
+    const byStatusMap = filtered.reduce((acc, a) => {
+      const status = a.status || 'Não';
+      acc[status] = (acc[status] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const byStatus = Object.entries(byStatusMap).map(([status, count]) => ({ status, count }));
+
+    const byTypeMap = filtered.reduce((acc, a) => {
+      const type = a.demand_type || 'Desconhecido';
+      acc[type] = (acc[type] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const byType = Object.entries(byTypeMap).map(([demand_type, count]) => ({ demand_type, count }));
+
+    const byTrackMap = filtered.reduce((acc, a) => {
+      const trackName = a.track || 'Desconhecido';
+      acc[trackName] = (acc[trackName] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const byTrack = Object.entries(byTrackMap).map(([track, count]) => ({ track, count }));
+
+    const evolution: any[] = [];
+    const referenceDate = params?.start_date ? new Date(params.start_date + 'T12:00:00Z') : new Date();
+    const year = referenceDate.getUTCFullYear();
+    const month = referenceDate.getUTCMonth();
+    
+    for (let i = 0; i < 5; i++) {
+      const weekStart = new Date(Date.UTC(year, month, (i * 7) + 1));
+      if (weekStart.getUTCMonth() !== month) break;
+      
+      let weekEnd = new Date(Date.UTC(year, month, (i * 7) + 7));
+      if (weekEnd.getUTCMonth() !== month) {
+        weekEnd = new Date(Date.UTC(year, month + 1, 0));
+      }
+      
+      const weekLabel = `Semana ${i + 1}`;
+      
+      const weekAnalyses = filtered.filter(a => {
+        if (!a.treatment_date) return false;
+        const parts = String(a.treatment_date).split('-');
+        if (parts.length !== 3) return false;
+        const [y, m, d] = parts.map(Number);
+        const dTime = Date.UTC(y, m - 1, d);
+        return dTime >= weekStart.getTime() && dTime <= weekEnd.getTime();
+      });
+
+      const daily: { day: string, count: number, errors: number }[] = [];
+      const daysInWeek = (weekEnd.getUTCDate() - weekStart.getUTCDate()) + 1;
+      for (let d = 0; d < daysInWeek; d++) {
+        const dayDate = new Date(Date.UTC(year, month, weekStart.getUTCDate() + d));
+        const dayLabel = `${dayDate.getUTCDate().toString().padStart(2, '0')}/${(dayDate.getUTCMonth() + 1).toString().padStart(2, '0')}`;
+        const dayAnalyses = weekAnalyses.filter(a => {
+          if (!a.treatment_date) return false;
+          const parts = String(a.treatment_date).split('-');
+          if (parts.length !== 3) return false;
+          const [ay, am, ad] = parts.map(Number);
+          return ad === dayDate.getUTCDate() && (am - 1) === dayDate.getUTCMonth() && ay === dayDate.getUTCFullYear();
+        });
+        if (dayAnalyses.length > 0) {
+          daily.push({ 
+            day: dayLabel, 
+            count: dayAnalyses.length,
+            errors: dayAnalyses.filter(a => a.status === 'Sim').length
+          });
+        }
+      }
+
+      evolution.push({
+        week: weekLabel,
+        count: weekAnalyses.length,
+        errors: weekAnalyses.filter(a => a.status === 'Sim').length,
+        daily
+      });
+    }
+
+    const errorsByTypeMap = filtered.filter(a => a.status === 'Sim').reduce((acc, a) => {
+      acc[a.demand_type] = (acc[a.demand_type] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const errorsByType = Object.entries(errorsByTypeMap).map(([demand_type, count]) => ({ demand_type, count }));
+
+    const errorsByTrackMap = filtered.filter(a => a.status === 'Sim').reduce((acc, a) => {
+      acc[a.track] = (acc[a.track] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    const errorsByTrack = Object.entries(errorsByTrackMap).map(([track, count]) => ({ track, count }));
+
+    return {
+      totalAnalyses: { count: filtered.length },
+      byStatus,
+      byType,
+      byTrack,
+      evolution,
+      errorsByType,
+      errorsByTrack
+    };
   },
 };

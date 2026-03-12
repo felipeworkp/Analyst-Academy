@@ -15,7 +15,8 @@ import {
   ArrowLeft,
   UserPlus,
   Plus,
-  Mail
+  Mail,
+  Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
@@ -51,16 +52,6 @@ const TEMPLATES: Record<string, UserPermissions> = {
     logs: 'none',
     perfis: 'none',
     perfil: 'view'
-  },
-  'Analista': {
-    dashboard: 'view',
-    'nova-monitoria': 'view',
-    supervisores: 'none',
-    analistas: 'none',
-    historico: 'view',
-    logs: 'none',
-    perfis: 'none',
-    perfil: 'view'
   }
 };
 
@@ -72,12 +63,13 @@ export const Profiles: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<number | null>(null);
 
   const [newUserForm, setNewUserForm] = useState({
     name: '',
     email: '',
-    role: 'Analista' as any,
-    permissions: { ...TEMPLATES['Analista'] }
+    role: 'Monitor' as any,
+    permissions: { ...TEMPLATES['Monitor'] }
   });
 
   useEffect(() => {
@@ -96,6 +88,21 @@ export const Profiles: React.FC = () => {
     }
   };
 
+  const handleDeleteUser = async () => {
+    if (!userToDelete) return;
+    setSaving(true);
+    try {
+      await api.deleteUser(userToDelete);
+      toast.success('Usuário removido com sucesso!');
+      setUserToDelete(null);
+      loadUsers();
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao remover usuário');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -105,8 +112,8 @@ export const Profiles: React.FC = () => {
       setNewUserForm({
         name: '',
         email: '',
-        role: 'Analista',
-        permissions: { ...TEMPLATES['Analista'] }
+        role: 'Monitor',
+        permissions: { ...TEMPLATES['Monitor'] }
       });
       loadUsers();
       toast.success('Usuário criado com sucesso! O primeiro acesso será via e-mail.');
@@ -164,7 +171,7 @@ export const Profiles: React.FC = () => {
     if (!selectedUser) return;
     setSaving(true);
     try {
-      await api.updateAnalyst(selectedUser.id, {
+      await api.updateUser(selectedUser.id, {
         permissions: selectedUser.permissions
       });
       setSuccess(true);
@@ -180,7 +187,7 @@ export const Profiles: React.FC = () => {
 
   const filteredUsers = users.filter(u => 
     u.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
     u.matricula.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -273,13 +280,22 @@ export const Profiles: React.FC = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <button 
-                            onClick={() => setSelectedUser(user)}
-                            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-xl transition-all"
-                          >
-                            Gerenciar
-                            <ChevronRight className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center justify-end gap-2">
+                            <button 
+                              onClick={() => setSelectedUser(user)}
+                              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-xl transition-all"
+                            >
+                              Gerenciar
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                            <button 
+                              onClick={() => setUserToDelete(user.id)}
+                              className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
+                              title="Remover Usuário"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -482,7 +498,6 @@ export const Profiles: React.FC = () => {
                     >
                       <option value="Administrador" className="dark:bg-slate-900">Administrador</option>
                       <option value="Monitor" className="dark:bg-slate-900">Monitor</option>
-                      <option value="Analista" className="dark:bg-slate-900">Analista</option>
                     </select>
                   </div>
                 </div>
@@ -550,6 +565,49 @@ export const Profiles: React.FC = () => {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {userToDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setUserToDelete(null)}
+              className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-8 border border-slate-100 dark:border-slate-800 text-center"
+            >
+              <div className="w-16 h-16 bg-red-100 dark:bg-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Trash2 className="w-8 h-8" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Remover Usuário</h2>
+              <p className="text-slate-500 dark:text-slate-400 mb-8">
+                Tem certeza que deseja remover este usuário? Esta ação não pode ser desfeita e o usuário perderá o acesso ao sistema.
+              </p>
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setUserToDelete(null)}
+                  className="flex-1 py-3 rounded-xl font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  onClick={handleDeleteUser}
+                  disabled={saving}
+                  className="flex-1 py-3 rounded-xl font-bold text-white bg-red-500 hover:bg-red-600 transition-all shadow-lg shadow-red-500/20 disabled:opacity-50"
+                >
+                  {saving ? 'Removendo...' : 'Sim, remover'}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

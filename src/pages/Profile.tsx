@@ -4,26 +4,31 @@ import { User } from '../types';
 import { 
   User as UserIcon, 
   Mail, 
-  Phone, 
-  Briefcase, 
-  Calendar, 
   Shield, 
-  Save,
-  Lock,
   CheckCircle2,
   Moon,
-  Sun
+  Sun,
+  Eye,
+  Pencil,
+  XCircle
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { motion } from 'motion/react';
-import toast from 'react-hot-toast';
+
+const MODULES = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'nova-monitoria', label: 'Nova Monitoria' },
+  { id: 'supervisores', label: 'Supervisores' },
+  { id: 'analistas', label: 'Analistas' },
+  { id: 'historico', label: 'Histórico' },
+  { id: 'logs', label: 'Log de Atividades' },
+  { id: 'perfis', label: 'Perfis de acesso' },
+  { id: 'perfil', label: 'Meu Perfil' },
+];
 
 export const Profile: React.FC = () => {
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [success, setSuccess] = useState(false);
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
 
   useEffect(() => {
@@ -42,46 +47,13 @@ export const Profile: React.FC = () => {
     }
   };
 
-  const [formData, setFormData] = useState({
-    name: '',
-    matricula: '',
-    esteira: '',
-    supervisor: '',
-    admission_date: '',
-    password: ''
-  });
-
   useEffect(() => {
-    api.getAnalyst(currentUser.id).then(data => {
+    api.getUser(currentUser.id).then((data: any) => {
       setUser(data);
-      setFormData({
-        name: data.name,
-        matricula: data.matricula,
-        esteira: data.esteira || '',
-        supervisor: data.supervisor || '',
-        admission_date: data.admission_date || '',
-        password: ''
-      });
+    }).catch(err => {
+      console.error(err);
     }).finally(() => setLoading(false));
   }, []);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await api.updateAnalyst(currentUser.id, formData);
-      setSuccess(true);
-      toast.success('Perfil atualizado com sucesso');
-      // Update local storage user name if changed
-      const updatedUser = { ...currentUser, name: formData.name };
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      setTimeout(() => setSuccess(false), 3000);
-    } catch (err) {
-      toast.error('Erro ao atualizar perfil');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loading || !user) {
     return (
@@ -93,9 +65,19 @@ export const Profile: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
-      <header>
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Meu Perfil</h1>
-        <p className="text-slate-500 dark:text-slate-400">Gerencie suas informações pessoais e configurações de conta</p>
+      <header className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Meu Perfil</h1>
+          <p className="text-slate-500 dark:text-slate-400">Visualize suas informações pessoais e permissões de acesso</p>
+        </div>
+        <button 
+          type="button"
+          onClick={toggleDarkMode}
+          className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm"
+          title={isDark ? "Ativar Modo Claro" : "Ativar Modo Escuro"}
+        >
+          {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+        </button>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -119,8 +101,8 @@ export const Profile: React.FC = () => {
             </h3>
             <div className="space-y-4">
               <div className="flex justify-between text-sm">
-                <span className="text-slate-400">Admissão</span>
-                <span className="font-medium">{user.admission_date ? format(new Date(user.admission_date), 'dd/MM/yyyy') : 'N/A'}</span>
+                <span className="text-slate-400">E-mail</span>
+                <span className="font-medium truncate max-w-[150px]" title={user.email}>{user.email || 'N/A'}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-400">Cadastro</span>
@@ -128,7 +110,7 @@ export const Profile: React.FC = () => {
               </div>
               <div className="pt-4 border-t border-slate-800">
                 <p className="text-xs text-slate-500 italic">
-                  Sua conta é monitorada para fins de segurança e rastreabilidade.
+                  Sua conta é monitorada para fins de segurança e rastreabilidade. Para alterar seus dados ou permissões, contate um Administrador.
                 </p>
               </div>
             </div>
@@ -136,89 +118,49 @@ export const Profile: React.FC = () => {
         </div>
 
         <div className="lg:col-span-2">
-          <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <UserIcon className="w-4 h-4 text-slate-400" />
-                  Nome Completo
-                </label>
-                <input 
-                  required
-                  type="text"
-                  value={formData.name}
-                  onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-slate-400" />
-                  Login
-                </label>
-                <input 
-                  disabled
-                  type="text"
-                  value={formData.matricula}
-                  className="w-full bg-slate-100 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 outline-none text-slate-500 dark:text-slate-500 cursor-not-allowed"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-slate-400" />
-                  Esteira
-                </label>
-                <input 
-                  disabled
-                  type="text"
-                  value={formData.esteira}
-                  className="w-full bg-slate-100 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 outline-none text-slate-500 dark:text-slate-500 cursor-not-allowed"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <UserIcon className="w-4 h-4 text-slate-400" />
-                  Supervisor
-                </label>
-                <input 
-                  disabled
-                  type="text"
-                  value={formData.supervisor}
-                  className="w-full bg-slate-100 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 outline-none text-slate-500 dark:text-slate-500 cursor-not-allowed"
-                />
-              </div>
+          <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-6">
+              <Shield className="w-5 h-5 text-blue-500" />
+              Suas Permissões de Acesso
+            </h3>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {MODULES.filter(module => {
+                const level = user.permissions?.[module.id as keyof typeof user.permissions] || 'none';
+                return user.role === 'Administrador' || level !== 'none';
+              }).map(module => {
+                const level = user.permissions?.[module.id as keyof typeof user.permissions] || 'none';
+                
+                return (
+                  <div 
+                    key={module.id}
+                    className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50"
+                  >
+                    <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                      {module.label}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {level === 'none' && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 uppercase">
+                          <XCircle className="w-3 h-3" /> Sem Acesso
+                        </span>
+                      )}
+                      {level === 'view' && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 uppercase">
+                          <Eye className="w-3 h-3" /> Visualizar
+                        </span>
+                      )}
+                      {level === 'edit' && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 uppercase">
+                          <Pencil className="w-3 h-3" /> Editar
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-
-            <div className="flex items-center justify-between pt-4">
-              {success && (
-                <motion.div 
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="text-blue-600 font-bold flex items-center gap-2"
-                >
-                  <CheckCircle2 className="w-5 h-5" />
-                  Perfil atualizado com sucesso!
-                </motion.div>
-              )}
-              <div className="flex-1" />
-              <button 
-                type="button"
-                onClick={toggleDarkMode}
-                className="mr-4 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
-                title={isDark ? "Ativar Modo Claro" : "Ativar Modo Escuro"}
-              >
-                {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-              </button>
-              <button 
-                type="submit"
-                disabled={saving}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50"
-              >
-                <Save className="w-5 h-5" />
-                {saving ? 'Salvando...' : 'Salvar Alterações'}
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>

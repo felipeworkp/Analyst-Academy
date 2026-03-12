@@ -28,8 +28,6 @@ import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import toast from 'react-hot-toast';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const DEMAND_TYPES = [
   'Atualização cadastral',
@@ -502,8 +500,9 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
                 <input 
                   required
                   type="text"
+                  maxLength={8}
                   value={formData.demand_number}
-                  onChange={e => setFormData({...formData, demand_number: e.target.value})}
+                  onChange={e => setFormData({...formData, demand_number: e.target.value.replace(/\D/g, '').slice(0, 8)})}
                   className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3 text-base focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all dark:text-white"
                   placeholder="12345678"
                 />

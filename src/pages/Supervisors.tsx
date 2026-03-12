@@ -156,9 +156,19 @@ export const Supervisors: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all group relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 p-4 flex gap-2">
+            <div className="flex items-start justify-between mb-6">
+              <div className="flex items-center gap-4 min-w-0 flex-1">
+                <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-xl font-bold text-slate-400 dark:text-slate-600 shrink-0">
+                  {supervisor.name.charAt(0)}
+                </div>
+                <div className="pr-2 min-w-0 flex-1">
+                  <h3 className="font-bold text-slate-900 dark:text-white truncate" title={supervisor.name}>{supervisor.name}</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 truncate" title={`Login: ${supervisor.matricula}`}>Login: {supervisor.matricula}</p>
+                </div>
+              </div>
+              
               {canEdit && (
-                <>
+                <div className="flex gap-1 shrink-0 ml-2">
                   <button 
                     onClick={() => handleEdit(supervisor)}
                     className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all"
@@ -171,18 +181,8 @@ export const Supervisors: React.FC = () => {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </>
+                </div>
               )}
-            </div>
-
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-xl font-bold text-slate-400 dark:text-slate-600">
-                {supervisor.name.charAt(0)}
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 dark:text-white">{supervisor.name}</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Login: {supervisor.matricula}</p>
-              </div>
             </div>
 
             <div className="space-y-3">
@@ -237,7 +237,7 @@ export const Supervisors: React.FC = () => {
                     required
                     type="text"
                     value={formData.matricula}
-                    onChange={e => setFormData({...formData, matricula: e.target.value})}
+                    onChange={e => setFormData({...formData, matricula: e.target.value.toUpperCase()})}
                     className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
                   />
                 </div>

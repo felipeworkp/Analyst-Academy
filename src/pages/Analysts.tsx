@@ -11,11 +11,13 @@ import {
   UserPlus,
   ArrowRight,
   Hash,
-  RefreshCw
+  RefreshCw,
+  Trash2
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const TRACKS = [
   'Abertura',
@@ -33,6 +35,7 @@ export const Analysts: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingAnalyst, setEditingAnalyst] = useState<User | null>(null);
+  const [analystToDelete, setAnalystToDelete] = useState<number | null>(null);
 
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
   const permissions = currentUser.permissions || {};
@@ -91,6 +94,16 @@ export const Analysts: React.FC = () => {
       admission_date: format(new Date(), 'yyyy-MM-dd'),
       esteira: TRACKS[0]
     });
+  };
+
+  const handleDelete = async (id: number) => {
+    try {
+      await api.deleteAnalyst(id);
+      toast.success('Analista excluído com sucesso');
+      loadData();
+    } catch (err) {
+      toast.error('Erro ao excluir analista');
+    }
   };
 
   const handleEdit = (analyst: User) => {
@@ -161,25 +174,33 @@ export const Analysts: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all group relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 p-4">
+            <div className="flex items-start justify-between mb-6">
+              <div className="flex items-center gap-4 min-w-0 flex-1">
+                <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-xl font-bold text-slate-400 dark:text-slate-600 shrink-0">
+                  {analyst.name.charAt(0)}
+                </div>
+                <div className="pr-2 min-w-0 flex-1">
+                  <h3 className="font-bold text-slate-900 dark:text-white truncate" title={analyst.name}>{analyst.name}</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 truncate" title={`Login: ${analyst.matricula}`}>Login: {analyst.matricula}</p>
+                </div>
+              </div>
+              
               {canEdit && (
-                <button 
-                  onClick={() => handleEdit(analyst)}
-                  className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
+                <div className="flex gap-1 shrink-0 ml-2">
+                  <button 
+                    onClick={() => handleEdit(analyst)}
+                    className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button 
+                    onClick={() => setAnalystToDelete(analyst.id)}
+                    className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-all"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               )}
-            </div>
-
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-xl font-bold text-slate-400 dark:text-slate-600">
-                {analyst.name.charAt(0)}
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 dark:text-white">{analyst.name}</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Login: {analyst.matricula}</p>
-              </div>
             </div>
 
             <div className="space-y-3 mb-6">
@@ -196,11 +217,6 @@ export const Analysts: React.FC = () => {
                 Admissão: {analyst.admission_date ? format(new Date(analyst.admission_date), 'dd/MM/yyyy') : 'N/A'}
               </div>
             </div>
-
-            <button className="w-full py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold text-sm hover:bg-blue-50 dark:hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400 transition-all flex items-center justify-center gap-2">
-              Ver Perfil Completo
-              <ArrowRight className="w-4 h-4" />
-            </button>
           </motion.div>
         ))}
       </div>
@@ -247,7 +263,7 @@ export const Analysts: React.FC = () => {
                     required
                     type="text"
                     value={formData.matricula}
-                    onChange={e => setFormData({...formData, matricula: e.target.value})}
+                    onChange={e => setFormData({...formData, matricula: e.target.value.toUpperCase()})}
                     className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
                   />
                 </div>
@@ -306,6 +322,20 @@ export const Analysts: React.FC = () => {
               </form>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {analystToDelete && (
+          <ConfirmDialog
+            isOpen={true}
+            title="Excluir Analista"
+            message="Tem certeza que deseja excluir este analista? Esta ação não pode ser desfeita."
+            onConfirm={() => {
+              handleDelete(analystToDelete);
+              setAnalystToDelete(null);
+            }}
+            onCancel={() => setAnalystToDelete(null)}
+          />
         )}
       </AnimatePresence>
     </div>

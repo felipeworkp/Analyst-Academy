@@ -494,7 +494,10 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
                                   {weekData.daily.map((d: any) => (
                                     <div key={d.day} className="flex justify-between items-center bg-slate-800/50 px-2 py-1 rounded-lg">
                                       <span className="text-slate-400 font-medium">{d.day}</span>
-                                      <span className="text-white font-bold">{d.count}</span>
+                                      <div className="flex items-center gap-3">
+                                        <span className="text-emerald-400 font-bold" title="Monitorias">{d.count}</span>
+                                        {d.errors > 0 && <span className="text-red-400 font-bold" title="Erros">{d.errors}</span>}
+                                      </div>
                                     </div>
                                   ))}
                                 </div>
