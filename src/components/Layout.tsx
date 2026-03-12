@@ -21,7 +21,7 @@ export const Layout: React.FC = () => {
         </div>
         <footer className="mt-8 pt-2 border-t border-slate-200 dark:border-slate-800 text-center">
           <p className="text-slate-400 dark:text-slate-600 text-xs font-medium">
-            © Developed by Felipe Gomes Nascimento
+            © Developed by Felipe Nascimento
           </p>
         </footer>
       </main>
