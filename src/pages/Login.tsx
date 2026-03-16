@@ -263,7 +263,7 @@ export const Login: React.FC = () => {
         </div>
         <div className="mt-8 text-center">
           <p className="text-slate-600 text-xs font-medium">
-            © Developed by Felipe Gomes Nascimento
+            © Developed by Felipe Nascimento
           </p>
         </div>
       </motion.div>

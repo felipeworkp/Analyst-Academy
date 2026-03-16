@@ -87,7 +87,6 @@ export const Profile: React.FC = () => {
               <UserIcon className="w-12 h-12 text-blue-500" />
             </div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">{user.name}</h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm">Login: {user.matricula}</p>
             <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-full text-xs font-bold uppercase tracking-wider">
               <Shield className="w-3 h-3" />
               {user.role}

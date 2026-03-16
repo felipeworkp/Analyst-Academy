@@ -1,6 +1,6 @@
 import { User, Supervisor, Analysis } from '../types';
 import { db, auth, ref, get, set, update, remove, push } from './firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, sendPasswordResetEmail } from 'firebase/auth';
 
 const DEFAULT_PERMISSIONS = {
   dashboard: 'view',
@@ -10,7 +10,8 @@ const DEFAULT_PERMISSIONS = {
   historico: 'view',
   logs: 'none',
   perfis: 'none',
-  perfil: 'view'
+  perfil: 'view',
+  esteiras: 'none'
 };
 
 const ADMIN_PERMISSIONS = {
@@ -21,7 +22,8 @@ const ADMIN_PERMISSIONS = {
   historico: 'edit',
   logs: 'edit',
   perfis: 'edit',
-  perfil: 'edit'
+  perfil: 'edit',
+  esteiras: 'edit'
 };
 
 const initDb = async () => {
@@ -129,9 +131,17 @@ export const api = {
       const userCredential = await createUserWithEmailAndPassword(auth, actualEmail, password);
     } catch (error: any) {
       if (error.code === 'auth/email-already-in-use') {
-        // Update database to reflect that the user is already set up
-        await update(ref(db, `users/${userKey}`), { is_first_access: false });
-        throw new Error('Usuário já configurado no autenticador. Tente fazer login.');
+        // Update database to reflect that the user is already set up, and store the new password
+        // since we can't change it in Firebase Auth from the client.
+        await update(ref(db, `users/${userKey}`), { is_first_access: false, password: password });
+        
+        user.is_first_access = false;
+        user.password = password;
+        const token = 'mock-jwt-token-' + user.id;
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(user));
+        
+        return { message: 'Senha definida com sucesso', token, user };
       }
       throw new Error(error.message || 'Erro ao criar usuário no autenticador');
     }
@@ -144,6 +154,44 @@ export const api = {
     localStorage.setItem('user', JSON.stringify(user));
     
     return { message: 'Senha definida com sucesso', token, user };
+  },
+
+  async resetPasswordDirect(userId: number, adminPassword: string) {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.email) throw new Error('Administrador não autenticado');
+
+    try {
+      // Verify admin password
+      await signInWithEmailAndPassword(auth, currentUser.email, adminPassword);
+    } catch (error) {
+      throw new Error('Senha do administrador incorreta');
+    }
+
+    const snapshot = await get(ref(db, 'users'));
+    if (!snapshot.exists()) throw new Error('Usuário não encontrado');
+    
+    const usersObj = snapshot.val();
+    const userKey = Object.keys(usersObj).find(key => usersObj[key].id === userId);
+    if (!userKey) throw new Error('Usuário não encontrado');
+
+    const targetUser = usersObj[userKey];
+    
+    await update(ref(db, `users/${userKey}`), { 
+      password: 'Mudar@123',
+      is_first_access: true
+    });
+
+    await logAction('reset_password', `Senha redefinida diretamente para o usuário: ${targetUser.email}`);
+    return { success: true, message: 'Senha redefinida para Mudar@123' };
+  },
+
+  async resetPassword(email: string) {
+    try {
+      await sendPasswordResetEmail(auth, email);
+      await logAction('reset_password', `Solicitou redefinição de senha para: ${email}`);
+    } catch (error: any) {
+      throw new Error(error.message || 'Erro ao enviar e-mail de redefinição de senha');
+    }
   },
 
   async login(identifier: string, password: string) {
@@ -644,4 +692,95 @@ export const api = {
       errorsByTrack
     };
   },
+
+  async getTracks() {
+    const snapshot = await get(ref(db, 'tracks'));
+    if (!snapshot.exists()) return [];
+
+    const tracksMap = new Map();
+    const allTracks = Object.values(snapshot.val()).filter(Boolean) as any[];
+    
+    // Sort by date to keep the oldest one if duplicates exist
+    allTracks.sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+    allTracks.forEach(track => {
+      const normalizedName = (track.name || '').toLowerCase().trim();
+      if (!tracksMap.has(normalizedName)) {
+        tracksMap.set(normalizedName, track);
+      }
+    });
+
+    return Array.from(tracksMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  },
+
+  async createTrack(trackData: any) {
+    const snapshot = await get(ref(db, 'tracks'));
+    if (snapshot.exists()) {
+      const existing = Object.values(snapshot.val()).filter(Boolean) as any[];
+      if (existing.some(t => (t.name || '').toLowerCase().trim() === (trackData.name || '').toLowerCase().trim())) {
+        throw new Error('Já existe uma esteira com este nome');
+      }
+    }
+
+    const newRef = push(ref(db, 'tracks'));
+    const track = { ...trackData, id: newRef.key, created_at: new Date().toISOString() };
+    await set(newRef, track);
+    await logAction('Criar Esteira', `Esteira ${track.name} criada`);
+    return track;
+  },
+
+  async cleanupTracks() {
+    const snapshot = await get(ref(db, 'tracks'));
+    if (!snapshot.exists()) return;
+
+    const allTracks = Object.values(snapshot.val()).filter(Boolean) as any[];
+    const tracksMap = new Map();
+    const toDelete: string[] = [];
+
+    // Sort by date to keep the oldest
+    allTracks.sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+    allTracks.forEach(track => {
+      const normalizedName = (track.name || '').toLowerCase().trim();
+      if (!tracksMap.has(normalizedName)) {
+        tracksMap.set(normalizedName, track.id);
+      } else {
+        toDelete.push(track.id);
+      }
+    });
+
+    for (const id of toDelete) {
+      await remove(ref(db, `tracks/${id}`));
+    }
+    
+    await logAction('Limpeza de Esteiras', `${toDelete.length} esteiras duplicadas removidas`);
+    return toDelete.length;
+  },
+
+  async updateTrack(id: string, trackData: any) {
+    const snapshot = await get(ref(db, 'tracks'));
+    if (!snapshot.exists()) return null;
+    const tracks = snapshot.val();
+    const trackKey = Object.keys(tracks).find(key => tracks[key].id === id || key === id);
+    
+    if (trackKey) {
+      await update(ref(db, `tracks/${trackKey}`), trackData);
+      await logAction('Editar Esteira', `Esteira ${trackData.name || id} editada`);
+      return { ...tracks[trackKey], ...trackData };
+    }
+    return null;
+  },
+
+  async deleteTrack(id: string) {
+    const snapshot = await get(ref(db, 'tracks'));
+    if (!snapshot.exists()) return { success: false };
+    const tracks = snapshot.val();
+    const trackKey = Object.keys(tracks).find(key => tracks[key].id === id || key === id);
+    
+    if (trackKey) {
+      await remove(ref(db, `tracks/${trackKey}`));
+      await logAction('Excluir Esteira', `Esteira ID ${id} excluída`);
+    }
+    return { success: true };
+  }
 };

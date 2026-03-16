@@ -19,15 +19,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
-const TRACKS = [
-  'Abertura',
-  'Corporate',
-  'Extranet',
-  'Parametrização',
-  'BKO Manutenção',
-  'PME Manutenção'
-];
-
 export const Analysts: React.FC = () => {
   const [analysts, setAnalysts] = useState<User[]>([]);
   const [supervisors, setSupervisors] = useState<Supervisor[]>([]);
@@ -36,18 +27,21 @@ export const Analysts: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingAnalyst, setEditingAnalyst] = useState<User | null>(null);
   const [analystToDelete, setAnalystToDelete] = useState<number | null>(null);
+  const [tracks, setTracks] = useState<any[]>([]);
 
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
   const permissions = currentUser.permissions || {};
-  const canEdit = permissions['analistas'] === 'edit';
+  const canEdit = currentUser.role === 'Administrador' || permissions['analistas'] === 'edit';
 
   const [formData, setFormData] = useState({
     name: '',
     matricula: '',
     supervisor: '',
     admission_date: format(new Date(), 'yyyy-MM-dd'),
-    esteira: TRACKS[0]
+    esteira: ''
   });
+
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -56,12 +50,17 @@ export const Analysts: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [analystsData, supervisorsData] = await Promise.all([
+      const [analystsData, supervisorsData, tracksData] = await Promise.all([
         api.getAnalysts(),
-        api.getSupervisors()
+        api.getSupervisors(),
+        api.getTracks()
       ]);
       setAnalysts(analystsData);
       setSupervisors(supervisorsData);
+      setTracks(tracksData);
+      if (tracksData.length > 0) {
+        setFormData(prev => ({ ...prev, esteira: tracksData[0].name }));
+      }
     } finally {
       setLoading(false);
     }
@@ -69,6 +68,7 @@ export const Analysts: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
     try {
       if (editingAnalyst) {
         await api.updateAnalyst(editingAnalyst.id, formData);
@@ -83,6 +83,8 @@ export const Analysts: React.FC = () => {
       resetForm();
     } catch (err) {
       toast.error('Erro ao salvar analista');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -92,7 +94,7 @@ export const Analysts: React.FC = () => {
       matricula: '',
       supervisor: '',
       admission_date: format(new Date(), 'yyyy-MM-dd'),
-      esteira: TRACKS[0]
+      esteira: tracks.length > 0 ? tracks[0].name : ''
     });
   };
 
@@ -113,7 +115,7 @@ export const Analysts: React.FC = () => {
       matricula: analyst.matricula,
       supervisor: analyst.supervisor || '',
       admission_date: analyst.admission_date || format(new Date(), 'yyyy-MM-dd'),
-      esteira: analyst.esteira || TRACKS[0]
+      esteira: analyst.esteira || (tracks.length > 0 ? tracks[0].name : '')
     });
     setShowModal(true);
   };
@@ -289,8 +291,8 @@ export const Analysts: React.FC = () => {
                     onChange={e => setFormData({...formData, esteira: e.target.value})}
                     className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
                   >
-                    {TRACKS.map(t => (
-                      <option key={t} value={t} className="dark:bg-slate-900">{t}</option>
+                    {tracks.map(t => (
+                      <option key={t.id} value={t.name} className="dark:bg-slate-900">{t.name}</option>
                     ))}
                   </select>
                 </div>
@@ -314,9 +316,10 @@ export const Analysts: React.FC = () => {
                   </button>
                   <button 
                     type="submit"
-                    className="px-8 py-2.5 rounded-xl bg-blue-500 text-white hover:bg-blue-600 transition-all font-bold shadow-lg shadow-blue-500/20"
+                    disabled={saving}
+                    className="px-8 py-2.5 rounded-xl bg-blue-500 text-white hover:bg-blue-600 transition-all font-bold shadow-lg shadow-blue-500/20 disabled:opacity-50"
                   >
-                    {editingAnalyst ? 'Atualizar Analista' : 'Salvar Analista'}
+                    {saving ? 'Salvando...' : (editingAnalyst ? 'Atualizar Analista' : 'Salvar Analista')}
                   </button>
                 </div>
               </form>

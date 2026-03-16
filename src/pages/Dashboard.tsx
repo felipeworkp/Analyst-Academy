@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import { DashboardData, User } from '../types';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  PieChart, Pie, Cell, LineChart, Line, Legend 
+  PieChart, Pie, Cell, LineChart, Line, Legend, LabelList 
 } from 'recharts';
 import { 
   Activity, 
@@ -22,15 +22,6 @@ import {
 import { motion } from 'motion/react';
 
 const COLORS = ['#10b981', '#f59e0b', '#ef4444', '#3b82f6'];
-
-const TRACKS = [
-  'Abertura',
-  'Corporate',
-  'Extranet',
-  'Parametrização',
-  'BKO Manutenção',
-  'PME Manutenção'
-];
 
 export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMode = false }) => {
   const [isDark, setIsDark] = useState(document.documentElement.classList.contains('dark'));
@@ -77,22 +68,25 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
 
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
   const permissions = currentUser.permissions || {};
-  const canViewAnalysts = permissions['analistas'] !== 'none';
+  const canViewAnalysts = currentUser.role === 'Administrador' || permissions['analistas'] !== 'none';
 
   const [rawAnalyses, setRawAnalyses] = useState<any[]>([]);
+  const [tracks, setTracks] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchInitialData = async () => {
       setLoading(true);
       setError(null);
       try {
-        const [analysesData, analystsData, supervisorsData] = await Promise.all([
+        const [analysesData, analystsData, supervisorsData, tracksData] = await Promise.all([
           api.getAnalyses(),
           canViewAnalysts ? api.getAnalysts() : Promise.resolve([]),
-          canViewAnalysts ? api.getSupervisors() : Promise.resolve([])
+          canViewAnalysts ? api.getSupervisors() : Promise.resolve([]),
+          api.getTracks()
         ]);
         
         setRawAnalyses(analysesData);
+        setTracks(tracksData);
         if (canViewAnalysts) {
           setAnalysts(analystsData);
           setSupervisors(supervisorsData);
@@ -169,63 +163,31 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
     const startDate = new Date(startDateStr + 'T00:00:00');
     const endDate = new Date(endDateStr + 'T23:59:59');
 
-    // Find the first Sunday before or on startDate
-    const currentWeekStart = new Date(startDate);
-    currentWeekStart.setDate(currentWeekStart.getDate() - currentWeekStart.getDay());
-    currentWeekStart.setHours(0, 0, 0, 0);
+    let currentDay = new Date(startDate);
+    let weekNumber = 1;
 
-    // Find the Saturday after or on endDate
-    const finalWeekEnd = new Date(endDate);
-    finalWeekEnd.setDate(finalWeekEnd.getDate() + (6 - finalWeekEnd.getDay()));
-    finalWeekEnd.setHours(23, 59, 59, 999);
-
-    let weekCount = 0;
-    const maxWeeks = 52; // Prevent infinite loops
-
-    while (currentWeekStart <= finalWeekEnd && weekCount < maxWeeks) {
-      const weekEnd = new Date(currentWeekStart);
-      weekEnd.setDate(weekEnd.getDate() + 6);
-      weekEnd.setHours(23, 59, 59, 999);
-
-      const weekAnalyses = filtered.filter(a => {
+    while (currentDay <= endDate) {
+      const dayStr = `${String(currentDay.getDate()).padStart(2, '0')}/${String(currentDay.getMonth() + 1).padStart(2, '0')}`;
+      
+      const dayAnalyses = filtered.filter(a => {
         if (!a.treatment_date) return false;
         const parts = String(a.treatment_date).split('-');
         if (parts.length !== 3) return false;
         const [y, m, d] = parts.map(Number);
-        const dTime = new Date(y, m - 1, d).getTime();
-        return dTime >= currentWeekStart.getTime() && dTime <= weekEnd.getTime();
+        return d === currentDay.getDate() && (m - 1) === currentDay.getMonth() && y === currentDay.getFullYear();
       });
-
-      const daily = [];
-      for (let d = 0; d <= 6; d++) {
-        const dayDate = new Date(currentWeekStart);
-        dayDate.setDate(dayDate.getDate() + d);
-        const dayLabel = `${String(dayDate.getDate()).padStart(2, '0')}/${String(dayDate.getMonth() + 1).padStart(2, '0')}`;
-        
-        const dayCount = weekAnalyses.filter(a => {
-          const parts = String(a.treatment_date).split('-');
-          if (parts.length !== 3) return false;
-          const [ay, am, ad] = parts.map(Number);
-          return ad === dayDate.getDate() && (am - 1) === dayDate.getMonth() && ay === dayDate.getFullYear();
-        }).length;
-
-        if (dayCount > 0) {
-          daily.push({ day: dayLabel, count: dayCount });
-        }
-      }
-
-      const weekLabel = `${String(currentWeekStart.getDate()).padStart(2, '0')}/${String(currentWeekStart.getMonth() + 1).padStart(2, '0')} a ${String(weekEnd.getDate()).padStart(2, '0')}/${String(weekEnd.getMonth() + 1).padStart(2, '0')}`;
 
       evolution.push({
-        week: weekLabel,
-        count: weekAnalyses.length,
-        errors: weekAnalyses.filter(a => a.status === 'Sim').length,
-        daily
+        date: dayStr,
+        week: `Semana ${weekNumber}`,
+        count: dayAnalyses.length,
+        errors: dayAnalyses.filter(a => a.status === 'Sim').length,
       });
 
-      // Move to next week
-      currentWeekStart.setDate(currentWeekStart.getDate() + 7);
-      weekCount++;
+      currentDay.setDate(currentDay.getDate() + 1);
+      if (currentDay.getDay() === 0) { // Sunday starts a new week
+        weekNumber++;
+      }
     }
 
     setData({
@@ -330,7 +292,7 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
                     className="text-sm font-medium text-slate-600 dark:text-slate-300 outline-none bg-transparent"
                   >
                     <option value="" className="dark:bg-slate-900">Todas as Esteiras</option>
-                    {TRACKS.map(t => <option key={t} value={t} className="dark:bg-slate-900">{t}</option>)}
+                    {tracks.map(t => <option key={t.id} value={t.name} className="dark:bg-slate-900">{t.name}</option>)}
                   </select>
                 </div>
 
@@ -366,12 +328,24 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
           {!individualMode && (
             <div className="flex justify-end items-center gap-3">
               <button 
-                onClick={() => setFilters({
-                  ...filters,
-                  track: '',
-                  analyst_id: '',
-                  supervisor_name: '',
-                })}
+                onClick={() => {
+                  const now = new Date();
+                  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+                  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                  const formatDate = (date: Date) => {
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                  };
+                  setFilters({
+                    track: '',
+                    analyst_id: '',
+                    supervisor_name: '',
+                    start_date: formatDate(firstDay),
+                    end_date: formatDate(lastDay)
+                  });
+                }}
                 className="px-4 py-2 text-sm font-bold text-slate-500 hover:text-blue-600 transition-colors"
               >
                 Limpar Filtros
@@ -462,47 +436,43 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data.evolution}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#f1f5f9'} />
-                  <XAxis dataKey="week" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                  <XAxis 
+                    dataKey="date" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fill: '#64748b', fontSize: 12 }} 
+                    tickFormatter={(value, index) => {
+                      const item = data.evolution[index];
+                      if (index === 0 || data.evolution[index - 1].week !== item.week) {
+                        return item.week;
+                      }
+                      return '';
+                    }}
+                  />
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                   <Tooltip 
                     content={({ active, payload, label }) => {
                       if (active && payload && payload.length) {
-                        const weekData = payload[0].payload;
+                        const dayData = payload[0].payload;
                         return (
                           <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-2xl text-xs min-w-[160px]">
-                            <p className="font-bold text-white mb-3 text-sm">{label}</p>
+                            <p className="font-bold text-white mb-3 text-sm">{dayData.week} - {dayData.date}</p>
                             <div className="space-y-2 mb-3">
                               <div className="flex justify-between items-center gap-4">
                                 <span className="flex items-center gap-2 text-emerald-400">
                                   <div className="w-2 h-2 rounded-full bg-emerald-400" />
                                   Monitorias
                                 </span>
-                                <span className="text-white font-bold">{weekData.count}</span>
+                                <span className="text-white font-bold">{dayData.count}</span>
                               </div>
                               <div className="flex justify-between items-center gap-4">
                                 <span className="flex items-center gap-2 text-red-400">
                                   <div className="w-2 h-2 rounded-full bg-red-400" />
                                   Erros
                                 </span>
-                                <span className="text-white font-bold">{weekData.errors}</span>
+                                <span className="text-white font-bold">{dayData.errors}</span>
                               </div>
                             </div>
-                            {weekData.daily && weekData.daily.length > 0 && (
-                              <div className="pt-3 border-t border-slate-800">
-                                <p className="text-slate-500 font-bold mb-2 uppercase tracking-widest text-[9px]">Detalhamento Diário</p>
-                                <div className="grid grid-cols-1 gap-1.5">
-                                  {weekData.daily.map((d: any) => (
-                                    <div key={d.day} className="flex justify-between items-center bg-slate-800/50 px-2 py-1 rounded-lg">
-                                      <span className="text-slate-400 font-medium">{d.day}</span>
-                                      <div className="flex items-center gap-3">
-                                        <span className="text-emerald-400 font-bold" title="Monitorias">{d.count}</span>
-                                        {d.errors > 0 && <span className="text-red-400 font-bold" title="Erros">{d.errors}</span>}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
                           </div>
                         );
                       }
@@ -535,8 +505,8 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
                       );
                     }}
                   />
-                  <Line name="Erros" type="monotone" dataKey="errors" stroke="#ef4444" strokeWidth={4} dot={{ r: 4, fill: '#ef4444', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} />
-                  <Line name="Monitoria" type="monotone" dataKey="count" stroke="#10b981" strokeWidth={4} dot={{ r: 4, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} />
+                  <Line name="Erros" type="monotone" dataKey="errors" stroke="#ef4444" strokeWidth={4} dot={false} activeDot={{ r: 6, strokeWidth: 0 }} />
+                  <Line name="Monitoria" type="monotone" dataKey="count" stroke="#10b981" strokeWidth={4} dot={false} activeDot={{ r: 6, strokeWidth: 0 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : <EmptyState />}
@@ -555,13 +525,15 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
                 <BarChart data={data.errorsByType}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#f1f5f9'} />
                   <XAxis dataKey="demand_type" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} padding={{ top: 30 }} />
                   <Tooltip 
                     cursor={false}
                     contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px', color: '#fff' }}
                     formatter={(value: any) => [value, 'Quant']}
                   />
-                  <Bar dataKey="count" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="count" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={40}>
+                    <LabelList dataKey="count" position="top" fill="#64748b" fontSize={10} fontWeight="bold" />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             ) : <EmptyState />}
@@ -580,13 +552,15 @@ export const Dashboard: React.FC<{ individualMode?: boolean }> = ({ individualMo
                 <BarChart data={data.errorsByTag}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#f1f5f9'} />
                   <XAxis dataKey="tag" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} padding={{ top: 30 }} />
                   <Tooltip 
                     cursor={false}
                     contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px', color: '#fff' }}
                     formatter={(value: any) => [value, 'Quant']}
                   />
-                  <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={40}>
+                    <LabelList dataKey="count" position="top" fill="#64748b" fontSize={10} fontWeight="bold" />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             ) : <EmptyState />}

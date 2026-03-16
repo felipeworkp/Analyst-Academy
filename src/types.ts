@@ -11,6 +11,7 @@ export interface UserPermissions {
   logs: PermissionLevel;
   perfis: PermissionLevel;
   perfil: PermissionLevel;
+  esteiras: PermissionLevel;
 }
 
 export interface User {

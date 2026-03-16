@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { Layout } from './components/Layout';
@@ -7,6 +7,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Analyses } from './pages/Analyses';
 import { Analysts } from './pages/Analysts';
 import { Supervisors } from './pages/Supervisors';
+import { Tracks } from './pages/Tracks';
 import { Logs } from './pages/Logs';
 import { Profile } from './pages/Profile';
 import { Profiles } from './pages/Profiles';
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/historico" element={<Analyses mode="list" />} />
           <Route path="/analistas" element={<Analysts />} />
           <Route path="/supervisores" element={<Supervisors />} />
+          <Route path="/esteiras" element={<Tracks />} />
           <Route path="/logs" element={<Logs />} />
           <Route path="/perfis" element={<Profiles />} />
           <Route path="/perfil" element={<Profile />} />

@@ -9,7 +9,9 @@ import {
   ClipboardList, 
   LogOut,
   UserCircle,
-  Shield
+  Shield,
+  Layers,
+  Plus
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -36,16 +38,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ user }) => {
 
   const menuItems = [
     { icon: BarChart3, label: 'Dashboard', path: '/dashboard', id: 'dashboard' },
-    { icon: FilePlus, label: 'Nova Monitoria', path: '/nova-analise', id: 'nova-monitoria' },
+    { icon: FilePlus, label: 'Monitorar', path: '/nova-analise', id: 'nova-monitoria' },
+    { icon: Layers, label: 'Esteiras', path: '/esteiras', id: 'esteiras' },
     { icon: UserCheck, label: 'Supervisores', path: '/supervisores', id: 'supervisores' },
     { icon: Users, label: 'Analistas', path: '/analistas', id: 'analistas' },
     { icon: History, label: 'Histórico', path: '/historico', id: 'historico' },
-    { icon: ClipboardList, label: 'Log de Atividades', path: '/logs', id: 'logs' },
+    { icon: ClipboardList, label: 'Logs', path: '/logs', id: 'logs' },
     { icon: Shield, label: 'Perfis de acesso', path: '/perfis', id: 'perfis' },
     { icon: UserCircle, label: 'Meu Perfil', path: '/perfil', id: 'perfil' },
   ];
 
   const visibleItems = menuItems.filter(item => {
+    if (user.role === 'Administrador') return true;
     const perm = permissions[item.id as keyof UserPermissions];
     return perm === 'view' || perm === 'edit';
   });
@@ -57,7 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ user }) => {
         <p className="text-xs text-slate-400 mt-1 uppercase tracking-widest">{user.role}</p>
       </div>
 
-      <nav className="flex-1 p-4 space-y-2">
+      <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
         {visibleItems.map((item) => (
           <NavLink
             key={item.path}

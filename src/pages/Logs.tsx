@@ -9,6 +9,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { format } from 'date-fns';
+import toast from 'react-hot-toast';
 
 export const Logs: React.FC = () => {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
@@ -35,11 +36,36 @@ export const Logs: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      await api.getDashboard({ start_date: '', end_date: '' }); // Just to trigger log
-      // In a real app, this would download a file
-      alert('Logs exportados com sucesso!');
+      if (!filteredLogs || filteredLogs.length === 0) {
+        toast.error('Não há logs para exportar.');
+        return;
+      }
+
+      const headers = ['Data/Hora', 'Usuário', 'Ação', 'Módulo', 'ID Registro', 'Detalhes'];
+      const csvContent = [
+        headers.join(';'),
+        ...filteredLogs.map(log => [
+          log.timestamp ? format(new Date(log.timestamp), 'dd/MM/yyyy HH:mm:ss') : '',
+          log.user_name,
+          log.action_type,
+          log.module,
+          log.record_id || '',
+          log.details ? `"${log.details.replace(/"/g, '""')}"` : ''
+        ].join(';'))
+      ].join('\n');
+
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `logs_export_${format(new Date(), 'yyyyMMdd_HHmmss')}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      toast.success('Exportação realizada com sucesso!');
     } catch (err) {
-      alert('Erro ao exportar logs');
+      toast.error('Erro ao exportar logs');
     }
   };
 

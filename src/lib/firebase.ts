@@ -15,5 +15,6 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
+export const logsDb = db; // Use the same database for logs to avoid hanging if the second DB is not created
 export const auth = getAuth(app);
 export { ref, set, get, update, remove, push, onValue };

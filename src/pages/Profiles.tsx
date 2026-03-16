@@ -26,6 +26,7 @@ const MODULES = [
   { id: 'nova-monitoria', label: 'Nova Monitoria' },
   { id: 'supervisores', label: 'Supervisores' },
   { id: 'analistas', label: 'Analistas' },
+  { id: 'esteiras', label: 'Esteiras' },
   { id: 'historico', label: 'Histórico' },
   { id: 'logs', label: 'Log de Atividades' },
   { id: 'perfis', label: 'Perfis de acesso' },
@@ -38,6 +39,7 @@ const TEMPLATES: Record<string, UserPermissions> = {
     'nova-monitoria': 'edit',
     supervisores: 'edit',
     analistas: 'edit',
+    esteiras: 'edit',
     historico: 'edit',
     logs: 'edit',
     perfis: 'edit',
@@ -48,6 +50,7 @@ const TEMPLATES: Record<string, UserPermissions> = {
     'nova-monitoria': 'edit',
     supervisores: 'view',
     analistas: 'view',
+    esteiras: 'none',
     historico: 'view',
     logs: 'none',
     perfis: 'none',
@@ -61,8 +64,32 @@ export const Profiles: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+
+  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const permissions = currentUser.permissions || {};
+  const canEdit = permissions['perfis'] === 'edit';
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser) return;
+    
+    setResettingPassword(true);
+    try {
+      await api.resetPasswordDirect(selectedUser.id, adminPassword);
+      toast.success('Senha redefinida para Mudar@123 com sucesso!');
+      setShowResetModal(false);
+      setAdminPassword('');
+    } catch (error: any) {
+      toast.error(error.message || 'Erro ao redefinir senha');
+    } finally {
+      setResettingPassword(false);
+    }
+  };
   const [userToDelete, setUserToDelete] = useState<number | null>(null);
 
   const [newUserForm, setNewUserForm] = useState({
@@ -172,10 +199,11 @@ export const Profiles: React.FC = () => {
     setSaving(true);
     try {
       await api.updateUser(selectedUser.id, {
+        role: selectedUser.role,
         permissions: selectedUser.permissions
       });
       setSuccess(true);
-      toast.success('Permissões salvas com sucesso');
+      toast.success('Permissões alteradas com sucesso');
       loadUsers();
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
@@ -343,18 +371,47 @@ export const Profiles: React.FC = () => {
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
-              <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex items-center gap-6">
-                <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/10 rounded-3xl flex items-center justify-center text-blue-600 text-2xl font-bold">
-                  {selectedUser.name.charAt(0)}
-                </div>
-                <div>
-                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{selectedUser.name}</h2>
-                  <div className="flex items-center gap-4 mt-1">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">{selectedUser.email}</span>
-                    <span className="w-1 h-1 bg-slate-300 dark:bg-slate-700 rounded-full" />
-                    <span className="text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider text-xs">{selectedUser.role}</span>
+              <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-6">
+                <div className="flex items-center gap-6">
+                  <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/10 rounded-3xl flex items-center justify-center text-blue-600 text-2xl font-bold">
+                    {selectedUser.name.charAt(0)}
+                  </div>
+                  <div className="flex-1">
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{selectedUser.name}</h2>
+                    <div className="flex items-center gap-4 mt-1">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium">{selectedUser.email}</span>
+                      <span className="w-1 h-1 bg-slate-300 dark:bg-slate-700 rounded-full" />
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Perfil:</span>
+                        <select 
+                          disabled={!canEdit}
+                          value={selectedUser.role}
+                          onChange={(e) => {
+                            const newRole = e.target.value;
+                            setSelectedUser({
+                              ...selectedUser,
+                              role: newRole as any,
+                              permissions: { ...TEMPLATES[newRole] }
+                            });
+                          }}
+                          className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
+                        >
+                          <option value="Administrador">Administrador</option>
+                          <option value="Monitor">Monitor</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
                 </div>
+                {canEdit && (
+                  <button
+                    onClick={() => setShowResetModal(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-xl hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-all font-semibold border border-amber-200 dark:border-amber-800 disabled:opacity-50"
+                  >
+                    <Mail className="w-4 h-4" />
+                    Resetar Senha
+                  </button>
+                )}
               </div>
 
               <div className="p-8">
@@ -429,6 +486,70 @@ export const Profiles: React.FC = () => {
               </div>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showResetModal && selectedUser && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowResetModal(false)}
+              className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-800"
+            >
+              <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  Confirmar Reset de Senha
+                </h2>
+                <button onClick={() => setShowResetModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all">
+                  <Plus className="w-6 h-6 text-slate-400 rotate-45" />
+                </button>
+              </div>
+
+              <form onSubmit={handleResetPassword} className="p-8 space-y-6">
+                <div className="bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 p-4 rounded-xl text-sm">
+                  A senha do usuário <strong>{selectedUser.name}</strong> será redefinida para <strong>Mudar@123</strong>.
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Sua Senha (Administrador)</label>
+                  <input 
+                    required
+                    type="password"
+                    value={adminPassword}
+                    onChange={e => setAdminPassword(e.target.value)}
+                    placeholder="Digite sua senha para confirmar"
+                    className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-4">
+                  <button 
+                    type="button"
+                    onClick={() => setShowResetModal(false)}
+                    className="flex-1 px-4 py-2.5 text-slate-600 dark:text-slate-400 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-all"
+                  >
+                    Cancelar
+                  </button>
+                  <button 
+                    type="submit"
+                    disabled={resettingPassword}
+                    className="flex-1 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-500/20 disabled:opacity-50"
+                  >
+                    {resettingPassword ? 'Resetando...' : 'Confirmar Reset'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
