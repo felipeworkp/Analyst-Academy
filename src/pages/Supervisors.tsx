@@ -172,7 +172,6 @@ export const Supervisors: React.FC = () => {
                 </div>
                 <div className="pr-2 min-w-0 flex-1">
                   <h3 className="font-bold text-slate-900 dark:text-white truncate" title={supervisor.name}>{supervisor.name}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 truncate" title={`Login: ${supervisor.matricula}`}>Login: {supervisor.matricula}</p>
                 </div>
               </div>
               
@@ -236,17 +235,7 @@ export const Supervisors: React.FC = () => {
                     required
                     type="text"
                     value={formData.name}
-                    onChange={e => setFormData({...formData, name: e.target.value})}
-                    className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Login</label>
-                  <input 
-                    required
-                    type="text"
-                    value={formData.matricula}
-                    onChange={e => setFormData({...formData, matricula: e.target.value.toUpperCase()})}
+                    onChange={e => setFormData({...formData, name: e.target.value, matricula: e.target.value.toLowerCase().replace(/\s+/g, '.')})}
                     className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
                   />
                 </div>

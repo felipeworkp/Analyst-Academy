@@ -25,6 +25,14 @@ export interface User {
   esteira?: string;
   permissions?: UserPermissions;
   is_first_access?: boolean;
+  templateId?: string;
+}
+
+export interface ProfileTemplate {
+  id: string;
+  name: string;
+  description: string;
+  permissions: UserPermissions;
 }
 
 export interface Supervisor {

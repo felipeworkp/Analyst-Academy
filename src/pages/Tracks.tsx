@@ -48,60 +48,60 @@ import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const CORPORATE_ICONS = [
-  { id: 'Layers', icon: Layers },
-  { id: 'Building2', icon: Building2 },
-  { id: 'Globe', icon: Globe },
-  { id: 'Settings2', icon: Settings2 },
-  { id: 'Wrench', icon: Wrench },
-  { id: 'Briefcase', icon: Briefcase },
-  { id: 'Store', icon: Store },
-  { id: 'TrendingUp', icon: TrendingUp },
-  { id: 'Box', icon: Box },
-  { id: 'Package', icon: Package },
-  { id: 'Archive', icon: Archive },
-  { id: 'Database', icon: Database },
-  { id: 'Server', icon: Server },
-  { id: 'Cpu', icon: Cpu },
-  { id: 'Activity', icon: Activity },
-  { id: 'Zap', icon: Zap },
-  { id: 'Shield', icon: Shield },
-  { id: 'Users', icon: Users },
-  { id: 'UserCheck', icon: UserCheck },
-  { id: 'ClipboardList', icon: ClipboardList },
-  { id: 'FileText', icon: FileText },
-  { id: 'PieChart', icon: PieChart },
-  { id: 'BarChart3', icon: BarChart3 },
-  { id: 'Target', icon: Target },
-  { id: 'Award', icon: Award },
-  { id: 'Lightbulb', icon: Lightbulb },
-  { id: 'Rocket', icon: Rocket },
-  { id: 'Compass', icon: Compass },
+  { id: 'Layers', icon: Layers, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
+  { id: 'Building2', icon: Building2, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30' },
+  { id: 'Globe', icon: Globe, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30' },
+  { id: 'Settings2', icon: Settings2, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
+  { id: 'Wrench', icon: Wrench, color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30' },
+  { id: 'Briefcase', icon: Briefcase, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30' },
+  { id: 'Store', icon: Store, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30' },
+  { id: 'TrendingUp', icon: TrendingUp, color: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30' },
+  { id: 'Box', icon: Box, color: 'text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-900/30' },
+  { id: 'Package', icon: Package, color: 'text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30' },
+  { id: 'Archive', icon: Archive, color: 'text-stone-600 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/30' },
+  { id: 'Database', icon: Database, color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30' },
+  { id: 'Server', icon: Server, color: 'text-fuchsia-600 dark:text-fuchsia-400 bg-fuchsia-50 dark:bg-fuchsia-900/30' },
+  { id: 'Cpu', icon: Cpu, color: 'text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-900/30' },
+  { id: 'Activity', icon: Activity, color: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30' },
+  { id: 'Zap', icon: Zap, color: 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/30' },
+  { id: 'Shield', icon: Shield, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30' },
+  { id: 'Users', icon: Users, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
+  { id: 'UserCheck', icon: UserCheck, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30' },
+  { id: 'ClipboardList', icon: ClipboardList, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30' },
+  { id: 'FileText', icon: FileText, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
+  { id: 'PieChart', icon: PieChart, color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30' },
+  { id: 'BarChart3', icon: BarChart3, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
+  { id: 'Target', icon: Target, color: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30' },
+  { id: 'Award', icon: Award, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30' },
+  { id: 'Lightbulb', icon: Lightbulb, color: 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/30' },
+  { id: 'Rocket', icon: Rocket, color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30' },
+  { id: 'Compass', icon: Compass, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30' },
 ];
 
-const getIconById = (id: string, name?: string) => {
+const getIconDataById = (id: string, name?: string) => {
   const found = CORPORATE_ICONS.find(item => item.id === id);
-  if (found) return found.icon;
+  if (found) return found;
 
   if (name) {
     const nameIconMap: Record<string, any> = {
-      'Abono': Wallet,
-      'BKO Abertura': Briefcase,
-      'FATCA': Globe,
-      'Vintage PJ': Building2,
-      'SH PME': Store,
-      'Premium PJ': Star,
-      'WM': TrendingUp,
-      'Abertura': FilePlus,
-      'Corporate': Building,
-      'Extranet': Globe,
-      'Parametrização': Settings,
-      'BKO Manutenção': Wrench,
-      'PME Manutenção': Hammer
+      'Abono': { icon: Wallet, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30' },
+      'BKO Abertura': { icon: Briefcase, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30' },
+      'FATCA': { icon: Globe, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
+      'Vintage PJ': { icon: Building2, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30' },
+      'SH PME': { icon: Store, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30' },
+      'Premium PJ': { icon: Star, color: 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/30' },
+      'WM': { icon: TrendingUp, color: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30' },
+      'Abertura': { icon: FilePlus, color: 'text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30' },
+      'Corporate': { icon: Building, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
+      'Extranet': { icon: Globe, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
+      'Parametrização': { icon: Settings, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
+      'BKO Manutenção': { icon: Wrench, color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30' },
+      'PME Manutenção': { icon: Hammer, color: 'text-stone-600 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/30' }
     };
-    return nameIconMap[name] || Layers;
+    return nameIconMap[name] || CORPORATE_ICONS[0];
   }
 
-  return Layers;
+  return CORPORATE_ICONS[0];
 };
 
 export const Tracks: React.FC = () => {
@@ -109,6 +109,8 @@ export const Tracks: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showMassEditModal, setShowMassEditModal] = useState(false);
+  const [massEditData, setMassEditData] = useState<any[]>([]);
   const [editingTrack, setEditingTrack] = useState<any | null>(null);
   const [trackToDelete, setTrackToDelete] = useState<string | null>(null);
 
@@ -175,6 +177,49 @@ export const Tracks: React.FC = () => {
     }
   };
 
+  const handleMassEditSubmit = async () => {
+    setSaving(true);
+    try {
+      for (const track of massEditData) {
+        if (track._isDeleted && !track._isNew) {
+          await api.deleteTrack(track.id);
+        } else if (track._isNew && !track._isDeleted && track.name.trim()) {
+          await api.createTrack({
+            name: track.name,
+            icon: track.icon || 'Layers',
+            formConfig: track.formConfig || {
+              showAnalyst: true,
+              showCompany: true,
+              showCnpj: true,
+              showDate: true,
+              showDemandNumber: true,
+              showDemandType: true,
+              showObservation: true,
+              showStatus: true,
+              showStatusObservation: true,
+              showTag: true,
+              demandTypes: [],
+              tags: []
+            }
+          });
+        } else if (!track._isNew && !track._isDeleted) {
+          await api.updateTrack(track.id, {
+            name: track.name,
+            icon: track.icon,
+            formConfig: track.formConfig
+          });
+        }
+      }
+      toast.success('Esteiras atualizadas em massa com sucesso');
+      setShowMassEditModal(false);
+      loadTracks();
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao salvar esteiras em massa');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     try {
       await api.deleteTrack(id);
@@ -225,17 +270,29 @@ export const Tracks: React.FC = () => {
         
         <div className="flex items-center gap-3">
           {canEdit && (
-            <button 
-              onClick={() => {
-                resetForm();
-                setEditingTrack(null);
-                setShowModal(true);
-              }}
-              className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 dark:shadow-none font-bold"
-            >
-              <Plus className="w-5 h-5" />
-              Nova Esteira
-            </button>
+            <>
+              <button 
+                onClick={() => {
+                  setMassEditData(tracks.map(t => ({ ...t, _isNew: false, _isDeleted: false })));
+                  setShowMassEditModal(true);
+                }}
+                className="flex items-center gap-2 px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-all font-bold"
+              >
+                <Layers className="w-5 h-5" />
+                Edição em Massa
+              </button>
+              <button 
+                onClick={() => {
+                  resetForm();
+                  setEditingTrack(null);
+                  setShowModal(true);
+                }}
+                className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 dark:shadow-none font-bold"
+              >
+                <Plus className="w-5 h-5" />
+                Nova Esteira
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -269,7 +326,8 @@ export const Tracks: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           <AnimatePresence>
             {filteredTracks.map((track) => {
-              const Icon = getIconById(track.icon, track.name);
+              const iconData = getIconDataById(track.icon, track.name);
+              const Icon = iconData.icon;
               return (
                 <motion.div
                   key={track.id}
@@ -279,7 +337,7 @@ export const Tracks: React.FC = () => {
                   className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md transition-all group relative"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg">
+                    <div className={`p-2 rounded-lg ${iconData.color}`}>
                       <Icon className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -293,19 +351,19 @@ export const Tracks: React.FC = () => {
                             setFormData({ 
                               name: track.name,
                               icon: track.icon || 'Layers',
-                              formConfig: track.formConfig || {
-                                showAnalyst: true,
-                                showCompany: true,
-                                showCnpj: true,
-                                showDate: true,
-                                showDemandNumber: true,
-                                showDemandType: true,
-                                showObservation: true,
-                                showStatus: true,
-                                showStatusObservation: true,
-                                showTag: true,
-                                demandTypes: [],
-                                tags: []
+                              formConfig: {
+                                showAnalyst: track.formConfig?.showAnalyst ?? true,
+                                showCompany: track.formConfig?.showCompany ?? true,
+                                showCnpj: track.formConfig?.showCnpj ?? true,
+                                showDate: track.formConfig?.showDate ?? true,
+                                showDemandNumber: track.formConfig?.showDemandNumber ?? true,
+                                showDemandType: track.formConfig?.showDemandType ?? true,
+                                showObservation: track.formConfig?.showObservation ?? true,
+                                showStatus: track.formConfig?.showStatus ?? true,
+                                showStatusObservation: track.formConfig?.showStatusObservation ?? true,
+                                showTag: track.formConfig?.showTag ?? true,
+                                demandTypes: Array.isArray(track.formConfig?.demandTypes) ? track.formConfig.demandTypes : [],
+                                tags: Array.isArray(track.formConfig?.tags) ? track.formConfig.tags : []
                               }
                             });
                             setShowModal(true);
@@ -329,6 +387,171 @@ export const Tracks: React.FC = () => {
           </AnimatePresence>
         </div>
       )}
+
+      {/* Modal Edição em Massa */}
+      <AnimatePresence>
+        {showMassEditModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]"
+            >
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700 shrink-0 flex justify-between items-center">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Edição em Massa de Esteiras
+                </h2>
+                <button onClick={() => setShowMassEditModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+              
+              <div className="p-6 overflow-y-auto flex-1 space-y-4">
+                <div className="grid grid-cols-12 gap-4 font-semibold text-slate-700 dark:text-slate-300 pb-2 border-b border-slate-200 dark:border-slate-700">
+                  <div className="col-span-3">Nome da Esteira</div>
+                  <div className="col-span-2">Ícone</div>
+                  <div className="col-span-3">Tipos de Demanda (separados por vírgula)</div>
+                  <div className="col-span-3">Tags (separadas por vírgula)</div>
+                  <div className="col-span-1 text-center">Ações</div>
+                </div>
+                
+                {massEditData.map((track, index) => !track._isDeleted && (
+                  <div key={index} className="grid grid-cols-12 gap-4 items-start">
+                    <div className="col-span-3">
+                      <input
+                        type="text"
+                        value={track.name}
+                        onChange={(e) => {
+                          const newData = [...massEditData];
+                          newData[index].name = e.target.value;
+                          setMassEditData(newData);
+                        }}
+                        placeholder="Nome da Esteira"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <select
+                        value={track.icon || 'Layers'}
+                        onChange={(e) => {
+                          const newData = [...massEditData];
+                          newData[index].icon = e.target.value;
+                          setMassEditData(newData);
+                        }}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                      >
+                        {CORPORATE_ICONS.map(icon => (
+                          <option key={icon.id} value={icon.id}>{icon.id}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-span-3">
+                      <textarea
+                        value={(track.formConfig?.demandTypes || []).join(', ')}
+                        onChange={(e) => {
+                          const newData = [...massEditData];
+                          if (!newData[index].formConfig) {
+                            newData[index].formConfig = {
+                              showAnalyst: true, showCompany: true, showCnpj: true, showDate: true,
+                              showDemandNumber: true, showDemandType: true, showObservation: true,
+                              showStatus: true, showStatusObservation: true, showTag: true,
+                              demandTypes: [], tags: []
+                            };
+                          }
+                          newData[index].formConfig.demandTypes = e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean);
+                          setMassEditData(newData);
+                        }}
+                        placeholder="Tipo 1, Tipo 2..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none resize-none h-10"
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <textarea
+                        value={(track.formConfig?.tags || []).join(', ')}
+                        onChange={(e) => {
+                          const newData = [...massEditData];
+                          if (!newData[index].formConfig) {
+                            newData[index].formConfig = {
+                              showAnalyst: true, showCompany: true, showCnpj: true, showDate: true,
+                              showDemandNumber: true, showDemandType: true, showObservation: true,
+                              showStatus: true, showStatusObservation: true, showTag: true,
+                              demandTypes: [], tags: []
+                            };
+                          }
+                          newData[index].formConfig.tags = e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean);
+                          setMassEditData(newData);
+                        }}
+                        placeholder="Tag 1, Tag 2..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none resize-none h-10"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-center mt-1">
+                      <button
+                        onClick={() => {
+                          const newData = [...massEditData];
+                          newData[index]._isDeleted = true;
+                          setMassEditData(newData);
+                        }}
+                        className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                
+                <button
+                  onClick={() => {
+                    setMassEditData([
+                      ...massEditData,
+                      {
+                        _isNew: true,
+                        _isDeleted: false,
+                        name: '',
+                        icon: 'Layers',
+                        formConfig: {
+                          showAnalyst: true, showCompany: true, showCnpj: true, showDate: true,
+                          showDemandNumber: true, showDemandType: true, showObservation: true,
+                          showStatus: true, showStatusObservation: true, showTag: true,
+                          demandTypes: [], tags: []
+                        }
+                      }
+                    ]);
+                  }}
+                  className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:text-blue-700 font-semibold py-2"
+                >
+                  <Plus className="w-5 h-5" />
+                  Adicionar Nova Esteira
+                </button>
+              </div>
+
+              <div className="p-6 border-t border-slate-200 dark:border-slate-700 shrink-0 flex gap-3">
+                <button
+                  onClick={() => setShowMassEditModal(false)}
+                  className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors font-semibold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleMassEditSubmit}
+                  disabled={saving}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl transition-colors font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {saving ? (
+                    <>
+                      <RefreshCw className="w-5 h-5 animate-spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    'Salvar Tudo'
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Modal Nova/Editar Esteira */}
       <AnimatePresence>
@@ -376,7 +599,7 @@ export const Tracks: React.FC = () => {
                           onClick={() => setFormData({...formData, icon: item.id})}
                           className={`p-3 rounded-lg flex items-center justify-center transition-all relative ${
                             isSelected 
-                              ? 'bg-blue-600 text-white shadow-md scale-110' 
+                              ? `${item.color} shadow-md scale-110 ring-2 ring-blue-500` 
                               : 'bg-white dark:bg-slate-800 text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30'
                           }`}
                           title={item.id}

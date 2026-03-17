@@ -6,8 +6,10 @@ import {
   Filter, 
   Download, 
   Clock, 
-  RefreshCw
+  RefreshCw,
+  Trash2
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -20,6 +22,10 @@ export const Logs: React.FC = () => {
     start: '',
     end: ''
   });
+
+  const [showClearModal, setShowClearModal] = useState(false);
+  const [clearPeriod, setClearPeriod] = useState('7');
+  const [clearing, setClearing] = useState(false);
 
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
   const permissions = currentUser.permissions || {};
@@ -41,7 +47,7 @@ export const Logs: React.FC = () => {
         return;
       }
 
-      const headers = ['Data/Hora', 'Usuário', 'Ação', 'Módulo', 'ID Registro', 'Detalhes'];
+      const headers = ['Data/Hora', 'Usuário', 'Ação', 'Módulo', 'Detalhes'];
       const csvContent = [
         headers.join(';'),
         ...filteredLogs.map(log => [
@@ -49,7 +55,6 @@ export const Logs: React.FC = () => {
           log.user_name,
           log.action_type,
           log.module,
-          log.record_id || '',
           log.details ? `"${log.details.replace(/"/g, '""')}"` : ''
         ].join(';'))
       ].join('\n');
@@ -66,6 +71,20 @@ export const Logs: React.FC = () => {
       toast.success('Exportação realizada com sucesso!');
     } catch (err) {
       toast.error('Erro ao exportar logs');
+    }
+  };
+
+  const handleClearLogs = async () => {
+    setClearing(true);
+    try {
+      await api.deleteLogs(clearPeriod);
+      toast.success('Logs limpos com sucesso!');
+      setShowClearModal(false);
+      loadLogs();
+    } catch (err) {
+      toast.error('Erro ao limpar logs');
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -98,13 +117,22 @@ export const Logs: React.FC = () => {
           <p className="text-slate-500 dark:text-slate-400">Rastreabilidade completa de todas as ações no sistema</p>
         </div>
         {canEditLogs && (
-          <button 
-            onClick={handleExport}
-            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 text-sm font-bold"
-          >
-            <Download className="w-5 h-5" />
-            Exportar Logs
-          </button>
+          <div className="flex gap-2">
+            <button 
+              onClick={() => setShowClearModal(true)}
+              className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-red-500/20 text-sm font-bold"
+            >
+              <Trash2 className="w-5 h-5" />
+              Limpar Logs
+            </button>
+            <button 
+              onClick={handleExport}
+              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 text-sm font-bold"
+            >
+              <Download className="w-5 h-5" />
+              Exportar Logs
+            </button>
+          </div>
         )}
       </header>
 
@@ -214,6 +242,65 @@ export const Logs: React.FC = () => {
           </table>
         </div>
       </div>
+      {/* Modal Limpar Logs */}
+      <AnimatePresence>
+        {showClearModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden"
+            >
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Limpar Logs
+                </h2>
+              </div>
+              
+              <div className="p-6 space-y-6">
+                <div className="space-y-3">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    Período para apagar
+                  </label>
+                  <select
+                    value={clearPeriod}
+                    onChange={(e) => setClearPeriod(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all outline-none"
+                  >
+                    <option value="7">Mais antigos que 7 dias</option>
+                    <option value="15">Mais antigos que 15 dias</option>
+                    <option value="30">Mais antigos que 30 dias</option>
+                    <option value="all">Apagar todo o período</option>
+                  </select>
+                </div>
+                
+                <p className="text-sm text-red-500 dark:text-red-400 font-medium">
+                  Atenção: Esta ação é irreversível. Os logs apagados não poderão ser recuperados.
+                </p>
+
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowClearModal(false)}
+                    className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors font-semibold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearLogs}
+                    disabled={clearing}
+                    className="flex-1 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl transition-colors font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {clearing ? 'Apagando...' : 'Confirmar'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

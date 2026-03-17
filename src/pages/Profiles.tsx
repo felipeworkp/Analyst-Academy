@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { User, UserPermissions, PermissionLevel } from '../types';
+import { User, UserPermissions, PermissionLevel, ProfileTemplate } from '../types';
 import { 
   Shield, 
   Search, 
@@ -58,8 +58,249 @@ const TEMPLATES: Record<string, UserPermissions> = {
   }
 };
 
+const TemplatesTab: React.FC<{ templates: ProfileTemplate[], setTemplates: React.Dispatch<React.SetStateAction<ProfileTemplate[]>> }> = ({ templates, setTemplates }) => {
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<ProfileTemplate | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [newTemplate, setNewTemplate] = useState({
+    name: '',
+    description: '',
+    permissions: { ...TEMPLATES['Monitor'] }
+  });
+
+  const handleSaveTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (selectedTemplate) {
+        await api.updateTemplate(selectedTemplate.id, selectedTemplate);
+        setTemplates(templates.map(t => t.id === selectedTemplate.id ? selectedTemplate : t));
+        toast.success('Template atualizado com sucesso!');
+        setSelectedTemplate(null);
+      } else {
+        const created = await api.createTemplate(newTemplate);
+        setTemplates([...templates, created]);
+        toast.success('Template criado com sucesso!');
+        setShowCreateModal(false);
+        setNewTemplate({ name: '', description: '', permissions: { ...TEMPLATES['Monitor'] } });
+      }
+    } catch (err) {
+      toast.error('Erro ao salvar template');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (template: ProfileTemplate) => {
+    if (template.name === 'Administrador') {
+      toast.error('O template Administrador não pode ser excluído.');
+      return;
+    }
+    if (!window.confirm('Tem certeza que deseja excluir este template?')) return;
+    try {
+      await api.deleteTemplate(template.id);
+      setTemplates(templates.filter(t => t.id !== template.id));
+      toast.success('Template excluído com sucesso!');
+    } catch (err) {
+      toast.error('Erro ao excluir template');
+    }
+  };
+
+  if (selectedTemplate) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: -20 }}
+        className="space-y-6"
+      >
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={() => setSelectedTemplate(null)}
+            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors text-slate-500"
+          >
+            <ArrowLeft className="w-6 h-6" />
+          </button>
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+              Editando Template: {selectedTemplate.name}
+            </h2>
+            <p className="text-slate-500 dark:text-slate-400">{selectedTemplate.description}</p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {MODULES.map(module => (
+              <div key={module.id} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg">
+                    <Shield className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 dark:text-white">{module.label}</h3>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {(['view', 'edit', 'none'] as PermissionLevel[]).map(level => (
+                    <label key={level} className="flex items-center gap-3 p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 cursor-pointer transition-colors">
+                      <input 
+                        type="radio" 
+                        name={`${module.id}-permission`}
+                        value={level}
+                        checked={selectedTemplate.permissions[module.id as keyof typeof selectedTemplate.permissions] === level}
+                        onChange={(e) => setSelectedTemplate({
+                          ...selectedTemplate,
+                          permissions: {
+                            ...selectedTemplate.permissions,
+                            [module.id]: e.target.value as PermissionLevel
+                          }
+                        })}
+                        className="text-blue-500 focus:ring-blue-500"
+                      />
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                        {level === 'view' ? 'Visualizar' : level === 'edit' ? 'Editar' : 'Sem acesso'}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 flex justify-end">
+            <button
+              onClick={handleSaveTemplate}
+              disabled={saving}
+              className="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 font-bold"
+            >
+              <Save className="w-5 h-5" />
+              {saving ? 'Salvando...' : 'Salvar Permissões'}
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Templates de Permissão</h2>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 font-bold text-sm"
+        >
+          <Plus className="w-4 h-4" />
+          Novo Template
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {templates.map(template => (
+          <div key={template.id} className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h3 className="font-bold text-lg text-slate-900 dark:text-white">{template.name}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{template.description}</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setSelectedTemplate(template)}
+                  className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => handleDeleteTemplate(template)}
+                  className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="text-sm text-slate-600 dark:text-slate-300">
+              <p>Módulos com edição: {Object.values(template.permissions).filter(p => p === 'edit').length}</p>
+              <p>Módulos com visualização: {Object.values(template.permissions).filter(p => p === 'view').length}</p>
+            </div>
+          </div>
+        ))}
+        {templates.length === 0 && (
+          <div className="col-span-full py-12 text-center text-slate-500 dark:text-slate-400">
+            Nenhum template criado ainda.
+          </div>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {showCreateModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden"
+            >
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Novo Template
+                </h2>
+              </div>
+              
+              <form onSubmit={handleSaveTemplate} className="p-6 space-y-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Nome do Template</label>
+                  <input
+                    type="text"
+                    required
+                    value={newTemplate.name}
+                    onChange={e => setNewTemplate({...newTemplate, name: e.target.value})}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+                    placeholder="Ex: Analista Sênior"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Descrição</label>
+                  <input
+                    type="text"
+                    required
+                    value={newTemplate.description}
+                    onChange={e => setNewTemplate({...newTemplate, description: e.target.value})}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+                    placeholder="Ex: Acesso completo para analistas"
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateModal(false)}
+                    className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors font-semibold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl transition-colors font-semibold disabled:opacity-50"
+                  >
+                    {saving ? 'Criando...' : 'Criar Template'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
 export const Profiles: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
+  const [templates, setTemplates] = useState<ProfileTemplate[]>([]);
+  const [activeTab, setActiveTab] = useState<'users' | 'templates'>('users');
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -96,22 +337,60 @@ export const Profiles: React.FC = () => {
     name: '',
     email: '',
     role: 'Monitor' as any,
-    permissions: { ...TEMPLATES['Monitor'] }
+    permissions: { ...TEMPLATES['Monitor'] },
+    templateId: ''
   });
 
   useEffect(() => {
-    loadUsers();
+    loadData();
   }, []);
 
-  const loadUsers = async () => {
+  const loadData = async () => {
     setLoading(true);
+    try {
+      let [usersData, templatesData] = await Promise.all([
+        api.getUsers(),
+        api.getTemplates()
+      ]);
+      
+      if (templatesData.length === 0) {
+        const adminTemplate = await api.createTemplate({
+          name: 'Administrador',
+          description: 'Acesso total ao sistema',
+          permissions: { ...TEMPLATES['Administrador'] }
+        });
+        const monitorTemplate = await api.createTemplate({
+          name: 'Monitor',
+          description: 'Acesso padrão para monitores',
+          permissions: { ...TEMPLATES['Monitor'] }
+        });
+        templatesData = [adminTemplate, monitorTemplate];
+      }
+      
+      setUsers(usersData);
+      setTemplates(templatesData);
+      
+      const monitorTemplate = templatesData.find(t => t.name === 'Monitor');
+      if (monitorTemplate) {
+        setNewUserForm(prev => ({
+          ...prev,
+          templateId: monitorTemplate.id,
+          permissions: { ...monitorTemplate.permissions }
+        }));
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadUsers = async () => {
     try {
       const data = await api.getUsers();
       setUsers(data);
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -136,11 +415,13 @@ export const Profiles: React.FC = () => {
     try {
       await api.createUser(newUserForm);
       setShowCreateModal(false);
+      const monitorTemplate = templates.find(t => t.name === 'Monitor');
       setNewUserForm({
         name: '',
         email: '',
         role: 'Monitor',
-        permissions: { ...TEMPLATES['Monitor'] }
+        templateId: monitorTemplate ? monitorTemplate.id : '',
+        permissions: monitorTemplate ? { ...monitorTemplate.permissions } : { ...TEMPLATES['Monitor'] }
       });
       loadUsers();
       toast.success('Usuário criado com sucesso! O primeiro acesso será via e-mail.');
@@ -152,16 +433,19 @@ export const Profiles: React.FC = () => {
   };
 
   const handleProfileChange = (role: string) => {
+    const template = templates.find(t => t.name === role);
     setNewUserForm({
       ...newUserForm,
       role,
-      permissions: { ...TEMPLATES[role] }
+      templateId: template ? template.id : '',
+      permissions: template ? { ...template.permissions } : { ...TEMPLATES['Monitor'] }
     });
   };
 
   const handleNewUserPermissionChange = (moduleId: string, level: PermissionLevel) => {
     setNewUserForm({
       ...newUserForm,
+      templateId: '',
       permissions: {
         ...newUserForm.permissions,
         [moduleId]: level
@@ -190,6 +474,7 @@ export const Profiles: React.FC = () => {
 
     setSelectedUser({
       ...selectedUser,
+      templateId: undefined,
       permissions: newPerms
     });
   };
@@ -231,20 +516,58 @@ export const Profiles: React.FC = () => {
     <div className="space-y-6">
       <header className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Perfis de Acesso</h1>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Perfis de acesso</h1>
           <p className="text-slate-500 dark:text-slate-400">Gerencie as permissões individuais de cada usuário</p>
         </div>
-        <button 
-          onClick={() => setShowCreateModal(true)}
-          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 font-bold"
-        >
-          <UserPlus className="w-5 h-5" />
-          Criar novo usuário
-        </button>
+        <div className="flex gap-2">
+          <button 
+            onClick={() => setShowCreateModal(true)}
+            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 font-bold"
+          >
+            <UserPlus className="w-5 h-5" />
+            Criar novo usuário
+          </button>
+        </div>
       </header>
 
-      <AnimatePresence mode="wait">
-        {!selectedUser ? (
+      <div className="flex gap-4 border-b border-slate-200 dark:border-slate-700">
+        <button
+          onClick={() => setActiveTab('users')}
+          className={`pb-4 px-2 font-semibold transition-colors relative ${
+            activeTab === 'users' 
+              ? 'text-blue-600 dark:text-blue-400' 
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
+          }`}
+        >
+          Usuários
+          {activeTab === 'users' && (
+            <motion.div 
+              layoutId="activeTab"
+              className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400"
+            />
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab('templates')}
+          className={`pb-4 px-2 font-semibold transition-colors relative ${
+            activeTab === 'templates' 
+              ? 'text-blue-600 dark:text-blue-400' 
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
+          }`}
+        >
+          Templates
+          {activeTab === 'templates' && (
+            <motion.div 
+              layoutId="activeTab"
+              className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400"
+            />
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'users' ? (
+        <AnimatePresence mode="wait">
+          {!selectedUser ? (
           <motion.div
             key="user-list"
             initial={{ opacity: 0, y: 20 }}
@@ -291,10 +614,17 @@ export const Profiles: React.FC = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider border border-slate-200 dark:border-slate-700">
-                            <Shield className="w-3 h-3" />
-                            {user.role}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider border border-slate-200 dark:border-slate-700">
+                              <Shield className="w-3 h-3" />
+                              {user.role}
+                            </span>
+                            {!user.templateId && (
+                              <span className="px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider rounded-md border border-amber-200 dark:border-amber-800">
+                                Customizado
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex gap-1">
@@ -388,17 +718,25 @@ export const Profiles: React.FC = () => {
                           value={selectedUser.role}
                           onChange={(e) => {
                             const newRole = e.target.value;
+                            const template = templates.find(t => t.name === newRole);
                             setSelectedUser({
                               ...selectedUser,
                               role: newRole as any,
-                              permissions: { ...TEMPLATES[newRole] }
+                              templateId: template ? template.id : undefined,
+                              permissions: template ? { ...template.permissions } : { ...TEMPLATES['Monitor'] }
                             });
                           }}
                           className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
                         >
-                          <option value="Administrador">Administrador</option>
-                          <option value="Monitor">Monitor</option>
+                          {templates.map(t => (
+                            <option key={t.id} value={t.name}>{t.name}</option>
+                          ))}
                         </select>
+                        {!selectedUser.templateId && (
+                          <span className="ml-2 px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider rounded-md border border-amber-200 dark:border-amber-800">
+                            Customizado
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -488,6 +826,9 @@ export const Profiles: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      ) : (
+        <TemplatesTab templates={templates} setTemplates={setTemplates} />
+      )}
 
       <AnimatePresence>
         {showResetModal && selectedUser && (
@@ -617,8 +958,9 @@ export const Profiles: React.FC = () => {
                       onChange={e => handleProfileChange(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all dark:text-white"
                     >
-                      <option value="Administrador" className="dark:bg-slate-900">Administrador</option>
-                      <option value="Monitor" className="dark:bg-slate-900">Monitor</option>
+                      {templates.map(t => (
+                        <option key={t.id} value={t.name} className="dark:bg-slate-900">{t.name}</option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -626,7 +968,16 @@ export const Profiles: React.FC = () => {
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
                     <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Personalizar Permissões</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 italic">Template aplicado: {newUserForm.role}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                        Perfil: {newUserForm.role}
+                      </p>
+                      {!newUserForm.templateId && (
+                        <span className="px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider rounded-md border border-amber-200 dark:border-amber-800">
+                          Customizado
+                        </span>
+                      )}
+                    </div>
                   </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

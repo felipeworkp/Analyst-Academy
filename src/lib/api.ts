@@ -472,6 +472,41 @@ export const api = {
     return { success: true };
   },
 
+  async deleteAnalyses(period: string) {
+    const snapshot = await get(ref(db, 'analyses'));
+    if (!snapshot.exists()) return { success: true };
+    
+    const analyses = snapshot.val();
+    const now = new Date().getTime();
+    const daysToMs = (days: number) => days * 24 * 60 * 60 * 1000;
+    
+    const updates: any = {};
+    Object.keys(analyses).forEach(key => {
+      const analysis = analyses[key];
+      const analysisTime = new Date(analysis.created_at || new Date().toISOString()).getTime();
+      
+      let shouldDelete = false;
+      if (period === 'all') {
+        shouldDelete = true;
+      } else {
+        const days = parseInt(period);
+        if (now - analysisTime > daysToMs(days)) {
+          shouldDelete = true;
+        }
+      }
+      
+      if (shouldDelete) {
+        updates[key] = null;
+      }
+    });
+    
+    if (Object.keys(updates).length > 0) {
+      await update(ref(db, 'analyses'), updates);
+      await logAction('Limpar Histórico', `Histórico de monitorias limpo (Período: ${period})`);
+    }
+    return { success: true };
+  },
+
   async getLogs() {
     const snapshot = await get(ref(db, 'logs'));
     if (!snapshot.exists()) return [];
@@ -497,11 +532,90 @@ export const api = {
     }).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   },
 
+  async deleteLogs(period: string) {
+    const snapshot = await get(ref(db, 'logs'));
+    if (!snapshot.exists()) return { success: true };
+    
+    const logs = snapshot.val();
+    const now = new Date().getTime();
+    const daysToMs = (days: number) => days * 24 * 60 * 60 * 1000;
+    
+    const updates: any = {};
+    Object.keys(logs).forEach(key => {
+      const log = logs[key];
+      const logTime = new Date(log.created_at || new Date().toISOString()).getTime();
+      
+      let shouldDelete = false;
+      if (period === 'all') {
+        shouldDelete = true;
+      } else {
+        const days = parseInt(period);
+        if (now - logTime > daysToMs(days)) {
+          shouldDelete = true;
+        }
+      }
+      
+      if (shouldDelete) {
+        updates[key] = null;
+      }
+    });
+    
+    if (Object.keys(updates).length > 0) {
+      await update(ref(db, 'logs'), updates);
+    }
+    return { success: true };
+  },
+
   async getUsers() {
     const snapshot = await get(ref(db, 'users'));
     if (!snapshot.exists()) return [];
     const users = Object.values(snapshot.val()) as any[];
     return users.map(({ password, ...u }) => u);
+  },
+
+  async getTemplates() {
+    const snapshot = await get(ref(db, 'templates'));
+    if (!snapshot.exists()) return [];
+    return Object.values(snapshot.val()) as any[];
+  },
+
+  async createTemplate(templateData: any) {
+    const id = Date.now().toString();
+    const newTemplate = { ...templateData, id };
+    await set(ref(db, `templates/${id}`), newTemplate);
+    await logAction('Criar Template', `Template ${templateData.name} criado`);
+    return newTemplate;
+  },
+
+  async updateTemplate(id: string, templateData: any) {
+    await update(ref(db, `templates/${id}`), templateData);
+    
+    // Update all users that use this template
+    const usersSnapshot = await get(ref(db, 'users'));
+    if (usersSnapshot.exists()) {
+      const users = usersSnapshot.val();
+      const updates: any = {};
+      Object.keys(users).forEach(key => {
+        if (users[key].templateId === id) {
+          updates[`${key}/permissions`] = templateData.permissions;
+          if (templateData.name) {
+            updates[`${key}/role`] = templateData.name;
+          }
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        await update(ref(db, 'users'), updates);
+      }
+    }
+    
+    await logAction('Editar Template', `Template ${templateData.name || id} atualizado`);
+    return { success: true };
+  },
+
+  async deleteTemplate(id: string) {
+    await remove(ref(db, `templates/${id}`));
+    await logAction('Excluir Template', `Template ID ${id} excluído`);
+    return { success: true };
   },
 
   async getUser(id: number) {
