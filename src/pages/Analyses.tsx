@@ -60,44 +60,8 @@ import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-
-const DEMAND_TYPES = [
-  'Abertura de conta',
-  'Atualização cadastral',
-  'Alteração de officer',
-  'Alteração de segmento',
-  'Bloqueio',
-  'Criação de login portal ADM - Inclusão/Exclusão',
-  'Desbloqueio',
-  'Encerramento de conta',
-  'Inclusão de mercado',
-  'Liberação de termo',
-  'Parametrização'
-];
-
-const TAGS = [
-  'Atuação indevida no salesforce',
-  'Atualização incompleta dos dados cadastrais',
-  'Ausência de documento',
-  'Código incorreto',
-  'Data incorreta',
-  'Direcionamento indevido',
-  'Divergência de dados',
-  'Documento ilegível',
-  'Encerramento indevido',
-  'Erro na parametrização',
-  'Estrutura acionária',
-  'Exclusão de dados',
-  'Falta de arquivamento',
-  'Falta de atualização dos dados cadastrais',
-  'Falta de direcionamento',
-  'Fluxo não concluído',
-  'Representação indevida',
-  'Reprova incompleta',
-  'Reprova indevida',
-  'Tabulação',
-  'Validação de registro'
-];
+import { DEMAND_TYPES, TAGS, getIconDataById } from '../constants';
+import { formatLocalDate, getTodayForInput } from '../utils/date';
 
 export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
   const navigate = useNavigate();
@@ -140,7 +104,7 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
     analyst_id: '',
     company_name: '',
     cnpj: '',
-    treatment_date: format(new Date(), 'yyyy-MM-dd'),
+    treatment_date: getTodayForInput(),
     demand_number: '',
     demand_type: DEMAND_TYPES[0],
     track: '',
@@ -217,7 +181,7 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
       analyst_id: '',
       company_name: '',
       cnpj: '',
-      treatment_date: format(new Date(), 'yyyy-MM-dd'),
+      treatment_date: getTodayForInput(),
       demand_number: '',
       demand_type: DEMAND_TYPES[0],
       track: '',
@@ -308,9 +272,9 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
           analysis.demand_type,
           `"${analysis.company_name.replace(/"/g, '""')}"`,
           analysis.cnpj,
-          `"${analysis.analyst_name?.replace(/"/g, '""') || ''}"`,
-          analysis.analyst_matricula || '',
-          format(new Date(analysis.treatment_date), 'dd/MM/yyyy'),
+          `"${analysis.analyst_name?.replace(/"/g, '""') || analysts.find(a => a.id.toString() === analysis.analyst_id?.toString())?.name?.replace(/"/g, '""') || ''}"`,
+          analysis.analyst_matricula || analysts.find(a => a.id.toString() === analysis.analyst_id?.toString())?.matricula || '',
+          formatLocalDate(analysis.treatment_date),
           analysis.status,
           `"${(analysis.status_observation || '').replace(/"/g, '""')}"`,
           analysis.tag || '',
@@ -349,13 +313,18 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
   };
 
   const filteredAnalyses = Array.isArray(analyses) ? analyses.filter(a => {
-    const matchesSearch = a.company_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          a.demand_number.includes(searchTerm) ||
-                          a.analyst_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    const analystName = a.analyst_name || analysts.find(an => an.id.toString() === a.analyst_id?.toString())?.name || '';
+    const matchesSearch = a.company_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          a.demand_number?.includes(searchTerm) ||
+                          analystName.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter ? a.status === statusFilter : true;
     const matchesDate = (dateFilter.start ? a.treatment_date >= dateFilter.start : true) && 
                         (dateFilter.end ? a.treatment_date <= dateFilter.end : true);
     return matchesSearch && matchesStatus && matchesDate;
+  }).sort((a, b) => {
+    const dateA = new Date(a.created_at || a.treatment_date).getTime();
+    const dateB = new Date(b.created_at || b.treatment_date).getTime();
+    return dateB - dateA;
   }) : [];
 
   const getStatusIcon = (status: AnalysisStatus) => {
@@ -374,43 +343,7 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
     }
   };
 
-  const getTrackIcon = (track: any, index: number) => {
-    if (track.icon) {
-      const iconMap: Record<string, any> = {
-        Layers, Building2, Globe, Settings2, Wrench, Briefcase, Store, TrendingUp,
-        Box, Package, Archive, Database, Server, Cpu, Activity, Zap, Shield,
-        Users, UserCheck, ClipboardList, FileText, PieChart, BarChart3, Target,
-        Award, Lightbulb, Rocket, Compass
-      };
-      const Icon = iconMap[track.icon] || Layers;
-      return <Icon className="w-10 h-10 text-blue-500" />;
-    }
 
-    const nameIconMap: Record<string, any> = {
-      'Abono': Wallet,
-      'BKO Abertura': Briefcase,
-      'FATCA': Globe,
-      'Vintage PJ': Building2,
-      'SH PME': Store,
-      'Premium PJ': Star,
-      'WM': TrendingUp,
-      'Abertura': FilePlus,
-      'Corporate': Building,
-      'Extranet': Globe,
-      'Parametrização': Settings,
-      'BKO Manutenção': Wrench,
-      'PME Manutenção': Hammer
-    };
-    
-    if (nameIconMap[track.name]) {
-      const Icon = nameIconMap[track.name];
-      return <Icon className="w-10 h-10 text-blue-500" />;
-    }
-    
-    const fallbackIcons = [Box, Package, Archive, Database, Server, Cpu, Activity, Zap];
-    const FallbackIcon = fallbackIcons[index % fallbackIcons.length];
-    return <FallbackIcon className="w-10 h-10 text-blue-500" />;
-  };
 
   const currentTrackConfig = tracks.find(t => t.name === selectedTrack)?.formConfig || {
     showAnalyst: true,
@@ -427,7 +360,12 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
     tags: []
   };
 
-  const currentDemandTypes = currentTrackConfig.demandTypes?.length > 0 ? currentTrackConfig.demandTypes : DEMAND_TYPES;
+  let currentDemandTypes = currentTrackConfig.demandTypes?.length > 0 ? currentTrackConfig.demandTypes : DEMAND_TYPES;
+  if (selectedTrack === 'Abertura' || selectedTrack === 'BKO Abertura') {
+    currentDemandTypes = ['Abertura de conta'];
+  } else {
+    currentDemandTypes = currentDemandTypes.filter(type => type !== 'Abertura de conta' && type !== 'Abertura');
+  }
   const currentTags = currentTrackConfig.tags?.length > 0 ? currentTrackConfig.tags : TAGS;
 
   return (
@@ -469,7 +407,10 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
               exit={{ opacity: 0, scale: 0.95 }}
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             >
-              {tracks.map((track, index) => (
+              {tracks.map((track, index) => {
+                const iconData = getIconDataById(track.icon, track.name);
+                const Icon = iconData.icon;
+                return (
                 <button
                   key={track.id}
                   onClick={() => {
@@ -482,15 +423,15 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
                   }}
                   className="bg-white dark:bg-slate-900 p-8 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-xl hover:border-blue-500/30 transition-all group text-left flex flex-col items-center justify-center gap-4"
                 >
-                  <div className={`p-4 rounded-2xl bg-blue-50 dark:bg-opacity-10 group-hover:scale-110 transition-transform`}>
-                    {getTrackIcon(track, index)}
+                  <div className={`p-4 rounded-2xl ${iconData.color} group-hover:scale-110 transition-transform`}>
+                    <Icon className="w-10 h-10" />
                   </div>
                   <div className="text-center">
                     <h3 className="text-xl font-bold text-slate-900 dark:text-white">{track.name}</h3>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Clique para iniciar monitoria nesta esteira</p>
                   </div>
                 </button>
-              ))}
+              )})}
               <div className="md:col-span-2 lg:col-span-3 flex justify-center mt-4">
                 <button 
                   onClick={() => setShowForm(false)}
@@ -681,7 +622,9 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
                       {currentDemandTypes.map(type => (
                         <option key={type} value={type} className="dark:bg-slate-900">{type}</option>
                       ))}
-                      <option value="Outro" className="dark:bg-slate-900">Outro</option>
+                      {selectedTrack !== 'Abertura' && selectedTrack !== 'BKO Abertura' && (
+                        <option value="Outro" className="dark:bg-slate-900">Outro</option>
+                      )}
                     </select>
                     
                     {isOtherDemandType && (
@@ -886,11 +829,15 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
                           <div className="text-xs text-slate-400 dark:text-slate-500">{analysis.cnpj}</div>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="text-sm text-slate-600 dark:text-slate-400">{analysis.analyst_name}</div>
-                          <div className="text-xs text-slate-400 dark:text-slate-500">Login: {analysis.analyst_matricula}</div>
+                          <div className="text-sm text-slate-600 dark:text-slate-400">
+                            {analysis.analyst_name || analysts.find(a => a.id.toString() === analysis.analyst_id?.toString())?.name || 'N/A'}
+                          </div>
+                          <div className="text-xs text-slate-400 dark:text-slate-500">
+                            Login: {analysis.analyst_matricula || analysts.find(a => a.id.toString() === analysis.analyst_id?.toString())?.matricula || 'N/A'}
+                          </div>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="text-sm text-slate-600 dark:text-slate-400">{format(new Date(analysis.treatment_date), 'dd/MM/yyyy')}</div>
+                          <div className="text-sm text-slate-600 dark:text-slate-400">{formatLocalDate(analysis.treatment_date)}</div>
                         </td>
                         <td className="px-6 py-4">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusClass(analysis.status)}`}>
@@ -955,7 +902,7 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
                   <div>
                     <h2 className="text-xl font-bold text-slate-900 dark:text-white">Detalhes da Monitoria</h2>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                      ID: {viewingAnalysis.id} • Realizada em {format(new Date(viewingAnalysis.treatment_date), 'dd/MM/yyyy')}
+                      ID: {viewingAnalysis.id} • Realizada em {formatLocalDate(viewingAnalysis.treatment_date)}
                     </p>
                   </div>
                 </div>
@@ -1007,8 +954,12 @@ export const Analyses: React.FC<{ mode: 'list' | 'form' }> = ({ mode }) => {
                     
                     <div>
                       <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 block">Analista</span>
-                      <span className="text-slate-900 dark:text-white">{viewingAnalysis.analyst_name}</span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 block">Matrícula: {viewingAnalysis.analyst_matricula}</span>
+                      <span className="text-slate-900 dark:text-white">
+                        {viewingAnalysis.analyst_name || analysts.find(a => a.id.toString() === viewingAnalysis.analyst_id?.toString())?.name || 'N/A'}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                        Matrícula: {viewingAnalysis.analyst_matricula || analysts.find(a => a.id.toString() === viewingAnalysis.analyst_id?.toString())?.matricula || 'N/A'}
+                      </span>
                     </div>
                     
                     <div>

@@ -406,13 +406,13 @@ export const api = {
   },
 
   async createAnalysis(data: any) {
-    const usersSnapshot = await get(ref(db, 'users'));
+    const analystsSnapshot = await get(ref(db, 'analysts'));
     let analystName = '';
     let analystMatricula = '';
     
-    if (usersSnapshot.exists()) {
-      const users = Object.values(usersSnapshot.val()) as any[];
-      const analyst = users.find(u => u.id === Number(data.analyst_id));
+    if (analystsSnapshot.exists()) {
+      const analysts = Object.values(analystsSnapshot.val()) as any[];
+      const analyst = analysts.find(u => u.id === Number(data.analyst_id));
       if (analyst) {
         analystName = analyst.name;
         analystMatricula = analyst.matricula;
@@ -443,10 +443,10 @@ export const api = {
     if (!analysisKey) throw new Error('Monitoria não encontrada');
     
     if (data.analyst_id) {
-      const usersSnapshot = await get(ref(db, 'users'));
-      if (usersSnapshot.exists()) {
-        const users = Object.values(usersSnapshot.val()) as any[];
-        const analyst = users.find(u => u.id === Number(data.analyst_id));
+      const analystsSnapshot = await get(ref(db, 'analysts'));
+      if (analystsSnapshot.exists()) {
+        const analysts = Object.values(analystsSnapshot.val()) as any[];
+        const analyst = analysts.find(u => u.id === Number(data.analyst_id));
         if (analyst) {
           data.analyst_name = analyst.name;
           data.analyst_matricula = analyst.matricula;

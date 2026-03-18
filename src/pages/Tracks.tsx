@@ -46,63 +46,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-
-const CORPORATE_ICONS = [
-  { id: 'Layers', icon: Layers, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
-  { id: 'Building2', icon: Building2, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30' },
-  { id: 'Globe', icon: Globe, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30' },
-  { id: 'Settings2', icon: Settings2, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
-  { id: 'Wrench', icon: Wrench, color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30' },
-  { id: 'Briefcase', icon: Briefcase, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30' },
-  { id: 'Store', icon: Store, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30' },
-  { id: 'TrendingUp', icon: TrendingUp, color: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30' },
-  { id: 'Box', icon: Box, color: 'text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-900/30' },
-  { id: 'Package', icon: Package, color: 'text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30' },
-  { id: 'Archive', icon: Archive, color: 'text-stone-600 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/30' },
-  { id: 'Database', icon: Database, color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30' },
-  { id: 'Server', icon: Server, color: 'text-fuchsia-600 dark:text-fuchsia-400 bg-fuchsia-50 dark:bg-fuchsia-900/30' },
-  { id: 'Cpu', icon: Cpu, color: 'text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-900/30' },
-  { id: 'Activity', icon: Activity, color: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30' },
-  { id: 'Zap', icon: Zap, color: 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/30' },
-  { id: 'Shield', icon: Shield, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30' },
-  { id: 'Users', icon: Users, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
-  { id: 'UserCheck', icon: UserCheck, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30' },
-  { id: 'ClipboardList', icon: ClipboardList, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30' },
-  { id: 'FileText', icon: FileText, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
-  { id: 'PieChart', icon: PieChart, color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30' },
-  { id: 'BarChart3', icon: BarChart3, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
-  { id: 'Target', icon: Target, color: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30' },
-  { id: 'Award', icon: Award, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30' },
-  { id: 'Lightbulb', icon: Lightbulb, color: 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/30' },
-  { id: 'Rocket', icon: Rocket, color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30' },
-  { id: 'Compass', icon: Compass, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30' },
-];
-
-const getIconDataById = (id: string, name?: string) => {
-  const found = CORPORATE_ICONS.find(item => item.id === id);
-  if (found) return found;
-
-  if (name) {
-    const nameIconMap: Record<string, any> = {
-      'Abono': { icon: Wallet, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30' },
-      'BKO Abertura': { icon: Briefcase, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30' },
-      'FATCA': { icon: Globe, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
-      'Vintage PJ': { icon: Building2, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30' },
-      'SH PME': { icon: Store, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30' },
-      'Premium PJ': { icon: Star, color: 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/30' },
-      'WM': { icon: TrendingUp, color: 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30' },
-      'Abertura': { icon: FilePlus, color: 'text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30' },
-      'Corporate': { icon: Building, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
-      'Extranet': { icon: Globe, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30' },
-      'Parametrização': { icon: Settings, color: 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/30' },
-      'BKO Manutenção': { icon: Wrench, color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/30' },
-      'PME Manutenção': { icon: Hammer, color: 'text-stone-600 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/30' }
-    };
-    return nameIconMap[name] || CORPORATE_ICONS[0];
-  }
-
-  return CORPORATE_ICONS[0];
-};
+import { DEMAND_TYPES, TAGS, CORPORATE_ICONS, getIconDataById } from '../constants';
 
 export const Tracks: React.FC = () => {
   const [tracks, setTracks] = useState<any[]>([]);
@@ -110,7 +54,11 @@ export const Tracks: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [showMassEditModal, setShowMassEditModal] = useState(false);
-  const [massEditData, setMassEditData] = useState<any[]>([]);
+  const [massEditForm, setMassEditForm] = useState({
+    tag: '',
+    demandType: '',
+    selectedTracks: [] as string[]
+  });
   const [editingTrack, setEditingTrack] = useState<any | null>(null);
   const [trackToDelete, setTrackToDelete] = useState<string | null>(null);
 
@@ -178,35 +126,37 @@ export const Tracks: React.FC = () => {
   };
 
   const handleMassEditSubmit = async () => {
+    if (!massEditForm.tag.trim() && !massEditForm.demandType.trim()) {
+      toast.error('Preencha pelo menos uma Tag ou Tipo de Demanda');
+      return;
+    }
+    if (massEditForm.selectedTracks.length === 0) {
+      toast.error('Selecione pelo menos uma esteira');
+      return;
+    }
+
     setSaving(true);
     try {
-      for (const track of massEditData) {
-        if (track._isDeleted && !track._isNew) {
-          await api.deleteTrack(track.id);
-        } else if (track._isNew && !track._isDeleted && track.name.trim()) {
-          await api.createTrack({
-            name: track.name,
-            icon: track.icon || 'Layers',
-            formConfig: track.formConfig || {
-              showAnalyst: true,
-              showCompany: true,
-              showCnpj: true,
-              showDate: true,
-              showDemandNumber: true,
-              showDemandType: true,
-              showObservation: true,
-              showStatus: true,
-              showStatusObservation: true,
-              showTag: true,
-              demandTypes: [],
-              tags: []
-            }
-          });
-        } else if (!track._isNew && !track._isDeleted) {
+      for (const trackId of massEditForm.selectedTracks) {
+        const track = tracks.find(t => t.id === trackId);
+        if (track) {
+          const newTags = [...(track.formConfig?.tags || [])];
+          const newDemandTypes = [...(track.formConfig?.demandTypes || [])];
+
+          if (massEditForm.tag.trim() && !newTags.includes(massEditForm.tag.trim())) {
+            newTags.push(massEditForm.tag.trim());
+          }
+          if (massEditForm.demandType.trim() && !newDemandTypes.includes(massEditForm.demandType.trim())) {
+            newDemandTypes.push(massEditForm.demandType.trim());
+          }
+
           await api.updateTrack(track.id, {
-            name: track.name,
-            icon: track.icon,
-            formConfig: track.formConfig
+            ...track,
+            formConfig: {
+              ...track.formConfig,
+              tags: newTags,
+              demandTypes: newDemandTypes
+            }
           });
         }
       }
@@ -245,8 +195,8 @@ export const Tracks: React.FC = () => {
         showStatus: true,
         showStatusObservation: true,
         showTag: true,
-        demandTypes: [],
-        tags: []
+        demandTypes: [...DEMAND_TYPES],
+        tags: [...TAGS]
       }
     });
   };
@@ -273,7 +223,11 @@ export const Tracks: React.FC = () => {
             <>
               <button 
                 onClick={() => {
-                  setMassEditData(tracks.map(t => ({ ...t, _isNew: false, _isDeleted: false })));
+                  setMassEditForm({
+                    tag: '',
+                    demandType: '',
+                    selectedTracks: []
+                  });
                   setShowMassEditModal(true);
                 }}
                 className="flex items-center gap-2 px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-all font-bold"
@@ -362,8 +316,8 @@ export const Tracks: React.FC = () => {
                                 showStatus: track.formConfig?.showStatus ?? true,
                                 showStatusObservation: track.formConfig?.showStatusObservation ?? true,
                                 showTag: track.formConfig?.showTag ?? true,
-                                demandTypes: Array.isArray(track.formConfig?.demandTypes) ? track.formConfig.demandTypes : [],
-                                tags: Array.isArray(track.formConfig?.tags) ? track.formConfig.tags : []
+                                demandTypes: Array.isArray(track.formConfig?.demandTypes) && track.formConfig.demandTypes.length > 0 ? track.formConfig.demandTypes : [...DEMAND_TYPES],
+                                tags: Array.isArray(track.formConfig?.tags) && track.formConfig.tags.length > 0 ? track.formConfig.tags : [...TAGS]
                               }
                             });
                             setShowModal(true);
@@ -407,123 +361,80 @@ export const Tracks: React.FC = () => {
                 </button>
               </div>
               
-              <div className="p-6 overflow-y-auto flex-1 space-y-4">
-                <div className="grid grid-cols-12 gap-4 font-semibold text-slate-700 dark:text-slate-300 pb-2 border-b border-slate-200 dark:border-slate-700">
-                  <div className="col-span-3">Nome da Esteira</div>
-                  <div className="col-span-2">Ícone</div>
-                  <div className="col-span-3">Tipos de Demanda (separados por vírgula)</div>
-                  <div className="col-span-3">Tags (separadas por vírgula)</div>
-                  <div className="col-span-1 text-center">Ações</div>
-                </div>
-                
-                {massEditData.map((track, index) => !track._isDeleted && (
-                  <div key={index} className="grid grid-cols-12 gap-4 items-start">
-                    <div className="col-span-3">
-                      <input
-                        type="text"
-                        value={track.name}
-                        onChange={(e) => {
-                          const newData = [...massEditData];
-                          newData[index].name = e.target.value;
-                          setMassEditData(newData);
-                        }}
-                        placeholder="Nome da Esteira"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <select
-                        value={track.icon || 'Layers'}
-                        onChange={(e) => {
-                          const newData = [...massEditData];
-                          newData[index].icon = e.target.value;
-                          setMassEditData(newData);
-                        }}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                      >
-                        {CORPORATE_ICONS.map(icon => (
-                          <option key={icon.id} value={icon.id}>{icon.id}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-span-3">
-                      <textarea
-                        value={(track.formConfig?.demandTypes || []).join(', ')}
-                        onChange={(e) => {
-                          const newData = [...massEditData];
-                          if (!newData[index].formConfig) {
-                            newData[index].formConfig = {
-                              showAnalyst: true, showCompany: true, showCnpj: true, showDate: true,
-                              showDemandNumber: true, showDemandType: true, showObservation: true,
-                              showStatus: true, showStatusObservation: true, showTag: true,
-                              demandTypes: [], tags: []
-                            };
-                          }
-                          newData[index].formConfig.demandTypes = e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean);
-                          setMassEditData(newData);
-                        }}
-                        placeholder="Tipo 1, Tipo 2..."
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none resize-none h-10"
-                      />
-                    </div>
-                    <div className="col-span-3">
-                      <textarea
-                        value={(track.formConfig?.tags || []).join(', ')}
-                        onChange={(e) => {
-                          const newData = [...massEditData];
-                          if (!newData[index].formConfig) {
-                            newData[index].formConfig = {
-                              showAnalyst: true, showCompany: true, showCnpj: true, showDate: true,
-                              showDemandNumber: true, showDemandType: true, showObservation: true,
-                              showStatus: true, showStatusObservation: true, showTag: true,
-                              demandTypes: [], tags: []
-                            };
-                          }
-                          newData[index].formConfig.tags = e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean);
-                          setMassEditData(newData);
-                        }}
-                        placeholder="Tag 1, Tag 2..."
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none resize-none h-10"
-                      />
-                    </div>
-                    <div className="col-span-1 flex justify-center mt-1">
-                      <button
-                        onClick={() => {
-                          const newData = [...massEditData];
-                          newData[index]._isDeleted = true;
-                          setMassEditData(newData);
-                        }}
-                        className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="w-5 h-5" />
-                      </button>
-                    </div>
+              <div className="p-6 overflow-y-auto flex-1 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      Adicionar Tag
+                    </label>
+                    <input
+                      type="text"
+                      value={massEditForm.tag}
+                      onChange={(e) => setMassEditForm({ ...massEditForm, tag: e.target.value })}
+                      placeholder="Nova tag..."
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
                   </div>
-                ))}
-                
-                <button
-                  onClick={() => {
-                    setMassEditData([
-                      ...massEditData,
-                      {
-                        _isNew: true,
-                        _isDeleted: false,
-                        name: '',
-                        icon: 'Layers',
-                        formConfig: {
-                          showAnalyst: true, showCompany: true, showCnpj: true, showDate: true,
-                          showDemandNumber: true, showDemandType: true, showObservation: true,
-                          showStatus: true, showStatusObservation: true, showTag: true,
-                          demandTypes: [], tags: []
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      Adicionar Tipo de Demanda
+                    </label>
+                    <input
+                      type="text"
+                      value={massEditForm.demandType}
+                      onChange={(e) => setMassEditForm({ ...massEditForm, demandType: e.target.value })}
+                      placeholder="Novo tipo de demanda..."
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      Aplicar nas Esteiras
+                    </label>
+                    <button
+                      onClick={() => {
+                        if (massEditForm.selectedTracks.length === tracks.length) {
+                          setMassEditForm({ ...massEditForm, selectedTracks: [] });
+                        } else {
+                          setMassEditForm({ ...massEditForm, selectedTracks: tracks.map(t => t.id) });
                         }
-                      }
-                    ]);
-                  }}
-                  className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:text-blue-700 font-semibold py-2"
-                >
-                  <Plus className="w-5 h-5" />
-                  Adicionar Nova Esteira
-                </button>
+                      }}
+                      className="text-sm font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      {massEditForm.selectedTracks.length === tracks.length ? 'Desmarcar Todas' : 'Selecionar Todas'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {tracks.map(track => (
+                      <label 
+                        key={track.id}
+                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                          massEditForm.selectedTracks.includes(track.id)
+                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/10'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-300'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={massEditForm.selectedTracks.includes(track.id)}
+                          onChange={(e) => {
+                            const newSelected = e.target.checked
+                              ? [...massEditForm.selectedTracks, track.id]
+                              : massEditForm.selectedTracks.filter(id => id !== track.id);
+                            setMassEditForm({ ...massEditForm, selectedTracks: newSelected });
+                          }}
+                          className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+                        />
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300 truncate">
+                          {track.name}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div className="p-6 border-t border-slate-200 dark:border-slate-700 shrink-0 flex gap-3">
@@ -659,6 +570,27 @@ export const Tracks: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                       Tipos de Demanda
                     </label>
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {DEMAND_TYPES.filter(t => !formData.formConfig.demandTypes.includes(t)).map((type, index) => (
+                        <button
+                          key={`avail-${index}`}
+                          type="button"
+                          onClick={() => {
+                            setFormData({
+                              ...formData,
+                              formConfig: {
+                                ...formData.formConfig,
+                                demandTypes: [...formData.formConfig.demandTypes, type]
+                              }
+                            });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-blue-600 hover:border-blue-300 dark:hover:border-blue-700 rounded-lg text-sm transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          {type}
+                        </button>
+                      ))}
+                    </div>
                     <div className="flex gap-2">
                       <input
                         type="text"
@@ -731,6 +663,27 @@ export const Tracks: React.FC = () => {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                       Tags
                     </label>
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {TAGS.filter(t => !formData.formConfig.tags.includes(t)).map((tag, index) => (
+                        <button
+                          key={`avail-tag-${index}`}
+                          type="button"
+                          onClick={() => {
+                            setFormData({
+                              ...formData,
+                              formConfig: {
+                                ...formData.formConfig,
+                                tags: [...formData.formConfig.tags, tag]
+                              }
+                            });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-blue-600 hover:border-blue-300 dark:hover:border-blue-700 rounded-lg text-sm transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
                     <div className="flex gap-2">
                       <input
                         type="text"

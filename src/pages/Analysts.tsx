@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Trash2
 } from 'lucide-react';
-import { format } from 'date-fns';
+import { formatLocalDate, getTodayForInput } from '../utils/date';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -37,7 +37,7 @@ export const Analysts: React.FC = () => {
     name: '',
     matricula: '',
     supervisor: '',
-    admission_date: format(new Date(), 'yyyy-MM-dd'),
+    admission_date: getTodayForInput(),
     esteira: ''
   });
 
@@ -93,7 +93,7 @@ export const Analysts: React.FC = () => {
       name: '',
       matricula: '',
       supervisor: '',
-      admission_date: format(new Date(), 'yyyy-MM-dd'),
+      admission_date: getTodayForInput(),
       esteira: tracks.length > 0 ? tracks[0].name : ''
     });
   };
@@ -114,7 +114,7 @@ export const Analysts: React.FC = () => {
       name: analyst.name,
       matricula: analyst.matricula,
       supervisor: analyst.supervisor || '',
-      admission_date: analyst.admission_date || format(new Date(), 'yyyy-MM-dd'),
+      admission_date: analyst.admission_date || getTodayForInput(),
       esteira: analyst.esteira || (tracks.length > 0 ? tracks[0].name : '')
     });
     setShowModal(true);
@@ -216,7 +216,7 @@ export const Analysts: React.FC = () => {
               </div>
               <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
                 <Calendar className="w-4 h-4 text-slate-400 dark:text-slate-600" />
-                Admissão: {analyst.admission_date ? format(new Date(analyst.admission_date), 'dd/MM/yyyy') : 'N/A'}
+                Admissão: {analyst.admission_date ? formatLocalDate(analyst.admission_date) : 'N/A'}
               </div>
             </div>
           </motion.div>
